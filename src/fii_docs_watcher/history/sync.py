@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import calendar
 import logging
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -45,6 +47,11 @@ log = logging.getLogger(__name__)
 
 # A fetch that keeps failing is still retried every sync, but loudly.
 NOISY_ATTEMPTS = 5
+
+# The download phase is long and quiet: a backfill is hundreds of requests, any
+# of which can stall ~60s. Progress is reported at most this often, so the
+# terminal shows the sync is alive without a line per filing.
+PROGRESS_INTERVAL_SECONDS = 30.0
 
 
 @dataclass
@@ -201,6 +208,59 @@ def list_entity(
         log.warning(message, extra={"fundosnet_id": entity.fundosnet_id})
 
 
+def _duration(seconds: float) -> str:
+    """`45s`, `12m`, `1h05m`: coarse on purpose, since the estimate is."""
+    seconds = max(0, round(seconds))
+    if seconds < 60:
+        return f"{seconds}s"
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return f"{minutes}m"
+    return f"{minutes // 60}h{minutes % 60:02d}m"
+
+
+class _Progress:
+    """Throttled progress for the download phase, with a naive ETA.
+
+    The estimate is the mean time per filing so far times what is left. With
+    this source's bimodal latency (~0.3s or ~60s) it is rough early on and
+    settles as the sample grows; it is a sense of scale, not a promise.
+    """
+
+    def __init__(
+        self,
+        total: int,
+        *,
+        interval: float = PROGRESS_INTERVAL_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.total = total
+        self.interval = interval
+        self.clock = clock
+        self.started = clock()
+        self.last_report = self.started
+        self.done = 0
+
+    def advance(self, report: SyncReport) -> None:
+        self.done += 1
+        now = self.clock()
+        if self.done >= self.total or now - self.last_report < self.interval:
+            return
+        self.last_report = now
+        elapsed = now - self.started
+        remaining = elapsed / self.done * (self.total - self.done)
+        log.info(
+            "downloading structured filings",
+            extra={
+                "done": f"{self.done}/{self.total}",
+                "ok": report.downloaded,
+                "failed": report.download_failed,
+                "elapsed": _duration(elapsed),
+                "eta": _duration(remaining),
+            },
+        )
+
+
 def fetch_pending(
     client: FnetClient,
     repo: HistoryRepo,
@@ -217,6 +277,12 @@ def fetch_pending(
         report.capped = True
         pending = pending[:max_downloads]
 
+    if pending:
+        log.info(
+            "downloading structured filings, newest first",
+            extra={"pending": len(pending), "capped": report.capped},
+        )
+    progress = _Progress(len(pending))
     for filing in pending:
         if shutdown is not None and shutdown.requested:
             report.interrupted = True
@@ -248,6 +314,7 @@ def fetch_pending(
                     "error": str(exc),
                 },
             )
+            progress.advance(report)
             continue
 
         with transaction(repo.connection):
@@ -257,6 +324,7 @@ def fetch_pending(
         assert stored is not None
         if _apply_isolated(repo, stored, fetched.content, report) is not None:
             stored_identities.append(stored.identity)
+        progress.advance(report)
 
     report.pending = len(repo.pending_fetch(fundosnet_ids))
     return stored_identities

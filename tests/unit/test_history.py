@@ -254,3 +254,45 @@ def test_window_is_relative_to_today() -> None:
 
     assert months_before(today(), 0) == today()
     assert months_before(today(), 1) < today() - timedelta(days=27)
+
+
+class TestDownloadProgress:
+    """The download phase reports progress, throttled, with an estimate."""
+
+    @staticmethod
+    def _progress(total: int, ticks: list[float]):
+        from fii_docs_watcher.history.sync import _Progress
+
+        clock = iter(ticks)
+        return _Progress(total, interval=30.0, clock=lambda: next(clock))
+
+    def test_reports_are_throttled_and_carry_an_eta(self, caplog) -> None:
+        from fii_docs_watcher.history.sync import SyncReport
+
+        report = SyncReport()
+        # start, then completions at 10s, 40s, 50s, 80s.
+        progress = self._progress(10, [0.0, 10.0, 40.0, 50.0, 80.0])
+        with caplog.at_level("INFO", logger="fii_docs_watcher.history.sync"):
+            for _ in range(4):
+                progress.advance(report)
+        records = [r for r in caplog.records if r.getMessage() == "downloading structured filings"]
+        assert [r.done for r in records] == ["2/10", "4/10"]
+        # 80s for 4 filings -> 20s each -> 6 left is 2m.
+        assert records[-1].elapsed == "1m"
+        assert records[-1].eta == "2m"
+
+    def test_the_last_filing_is_left_to_the_summary(self, caplog) -> None:
+        from fii_docs_watcher.history.sync import SyncReport
+
+        progress = self._progress(1, [0.0, 100.0])
+        with caplog.at_level("INFO", logger="fii_docs_watcher.history.sync"):
+            progress.advance(SyncReport())
+        assert not [r for r in caplog.records if r.getMessage() == "downloading structured filings"]
+
+    @pytest.mark.parametrize(
+        ("seconds", "text"), [(0.4, "0s"), (45, "45s"), (90, "2m"), (3900, "1h05m")]
+    )
+    def test_durations_are_coarse(self, seconds: float, text: str) -> None:
+        from fii_docs_watcher.history.sync import _duration
+
+        assert _duration(seconds) == text

@@ -156,6 +156,8 @@ FII_WATCHER_DOWNLOAD_FORMATS=xml fii-docs-watcher run
 | `source.page_length` | `200` | Listing page size. 200 is the server's ceiling; above it returns HTTP 500. |
 | `source.min_request_interval_seconds` | `1.5` | Courtesy pause between requests. |
 | `source.user_agent` | identifiable string | Sent on every request. Keep it identifiable. |
+| `history.months` | `24` | Months of structured-filing history kept per fund. `history_months:` on a fund in `funds.yaml` overrides it. |
+| `history.revalidate_months` | `6` | How far back each `history sync` rechecks for re-filings and withdrawn filings. |
 | `audit.frequency` | `daily` | `daily`, `weekly` or `never` — cadence of the global cross-check. |
 | `files.directory_mode` / `file_mode` | `0o755` / `0o644` | Creation modes in the archive, so whoever mounts the share can read it. |
 | `logging.level` / `format` | `INFO` / `text` | `format` may be `json`. Logs go to stdout/stderr; `logging.file` adds a file. |
@@ -246,7 +248,7 @@ Real-estate funds (FII) and FIAGRO can be registered.
 
 | Flag | Effect |
 |---|---|
-| `--ticker ABCD11` | Your annotation, used as the filename prefix. The robot never invents or validates it. |
+| `--ticker ABCD11` | Your annotation, used as the filename prefix. Left empty, `history sync` fills it from the fund's distribution notice. |
 | `--this-entity-only` | Monitor only this entity, not the fund's other classes. |
 
 Re-running `add` on a CNPJ that is already registered updates the fields you own rather than
@@ -339,6 +341,9 @@ If `QUERY` matches several funds you are shown a numbered list. Without a termin
 **Existing files are not renamed.** A filename records the prefix that was true when the document
 was downloaded; only future downloads use the new one.
 
+An empty ticker is filled by `history sync` from the fund's own distribution notice. One you set is
+never replaced; a disagreement is logged as a warning.
+
 ### `resolve`
 
 Re-runs CNPJ → entities → Fundos.NET id and writes the result back to `funds.yaml`, refreshing the
@@ -372,6 +377,33 @@ both sources reachable. It also prints both discovery windows resolved against t
 profile will ask for is verifiable without spending a sweep to find out. **Run this first on a new
 machine.**
 
+### `history sync | report | status`
+
+The structured filings — Rendimentos e Amortizações and the monthly, quarterly and annual
+Informes Estruturados — kept as a permanent per-fund history, independent of the retention window.
+
+```bash
+fii-docs-watcher history sync                     # fetch what is new, write cards and reports
+fii-docs-watcher history sync --max-downloads 20  # spread a long first backfill
+fii-docs-watcher history report                   # rebuild the reports, no network
+fii-docs-watcher history status                   # what is stored, per fund and type
+```
+
+The first sync of a fund backfills `history.months`, newest first; it can take a while and resumes
+where it stopped if interrupted. A re-filed or withdrawn filing drops out of the reports.
+
+Each new filing delivered inside the retention window gets a readable `.ficha.pdf` card in its day
+directory. `_reports/<fund>/` holds the Informe Mensal evolution: a PDF in the layout of the form
+Fundos.NET shows (ANEXO 39-I), with the last six months side by side.
+
+`_reports/Informe-Mensal.csv` holds the whole series of every monitored fund in one long table —
+one row per fund, month and form line, with columns such as `ativo`, `competencia`, `numero`,
+`item`, `unidade` and `valor`. It is rewritten on every sync, so a re-filing replaces the original.
+Load it once with Power Query (`;` separator, UTF-8, Portuguese locale) and filter by `ativo`.
+
+Under Docker, `HISTORY_ENABLED=true` runs a sync after every
+sweep.
+
 ### `reconcile`, `purge`, `audit`
 
 `run` does all three at the right moment; these expose them individually.
@@ -392,8 +424,13 @@ machine.**
 documents_root/
   _inbox/
     2026-08-14.md                     what arrived today, with links
+  _reports/
+    Informe-Mensal.csv                every fund's monthly series, one long table
+    ABCD11/ABCD11_Informe-Mensal_evolutivo.pdf
+                                      the last six months, in the form's layout
   2026-08-13/
     ABCD11_Informes-Periodicos_1450363_V01.pdf
+    ABCD11_Rendimentos_1450370_V01.ficha.pdf
   2026-08-14/
     ABCD11_Informes-Periodicos_1293424_V01.pdf
   .tmp/                               downloads in flight
@@ -414,7 +451,8 @@ the replacement is safely on disk, and the index lists it under **Superseded ver
 so an entry never disappears without an explanation. The manifest keeps the record either way.
 
 `data_root` holds `funds.yaml` (yours to edit, and the robot writes resolved data back into it),
-`manifest.sqlite`, `watcher.lock` and the CVM cache. It is never meant to be shared.
+`manifest.sqlite`, `history.sqlite` (never purged), the two locks and the CVM cache. It is never
+meant to be shared.
 
 ---
 

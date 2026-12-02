@@ -1,0 +1,1097 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<DadosEconomicoFinanceiros xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<DadosGerais>
+		<NomeFundo>KINEA RENDA IMOBILIARIA FII RESPONSABILIDADE LIMITADA</NomeFundo>
+		<CNPJFundo>12005956000165</CNPJFundo>
+		<DataFuncionamento>2010-08-11</DataFuncionamento>
+		<PublicoAlvo>Investidores em Geral</PublicoAlvo>
+		<CodigoISIN>BRKNRICTF007</CodigoISIN>
+		<QtdCotasEmitidas>28204047</QtdCotasEmitidas>
+		<FundoExclusivo>false</FundoExclusivo>
+		<EnquadraNotaSeis>false</EnquadraNotaSeis>
+		<VinculoFamiliarCotistas>false</VinculoFamiliarCotistas>
+		<Autorregulacao>
+			<Classificacao>Tijolo</Classificacao>
+			<Subclassificacao>Renda</Subclassificacao>
+			<SegmentoAtuacao>Multicategoria</SegmentoAtuacao>
+			<TipoGestao>Ativa</TipoGestao>
+		</Autorregulacao>
+		<PrazoDuracao>Indeterminado</PrazoDuracao>
+		<DataPrazoDuracao xsi:nil="true"/>
+		<EncerramentoExercicio>30/06</EncerramentoExercicio>
+		<MercadoNegociacao>
+			<Bolsa>true</Bolsa>
+			<MBO>false</MBO>
+			<MB>false</MB>
+		</MercadoNegociacao>
+		<EntidadeAdministradora>
+			<BVMF>true</BVMF>
+			<CETIP>false</CETIP>
+		</EntidadeAdministradora>
+		<NomeAdministrador>INTRAG DISTRIBUIDORA DE TÍTULOS E VALORES MOBILIÁRIOS LTDA</NomeAdministrador>
+		<CNPJAdministrador>12005956000165</CNPJAdministrador>
+		<Logradouro>AV BRIGADEIRO FARIA LIMA</Logradouro>
+		<Numero>3400</Numero>
+		<Complemento>10º Andar</Complemento>
+		<Bairro>ITAIM BIBI</Bairro>
+		<Cidade>SÃO PAULO</Cidade>
+		<Estado>SP</Estado>
+		<CEP>04538132</CEP>
+		<Telefone1>55 (11) 30726012</Telefone1>
+		<Telefone2/>
+		<Telefone3 xsi:nil="true"/>
+		<Site>www.intrag.com.br</Site>
+		<Email>produtosestruturados@itau-unibanco.com.br</Email>
+		<Competencia>03/2026</Competencia>
+		<DataEncerTrimestre>2026-09-30</DataEncerTrimestre>
+	</DadosGerais>
+	<InformeTrimestral>
+		<InfoTipoAtivo>
+			<DireitosReaisImoveis>
+				<Terrenos>
+				</Terrenos>
+				<Imoveis>
+					<ImoveisRendaAcabados>
+						<LstImovRendaAcabados>
+							<Imovel>
+								<Nome>Edifício Lagoa Corporate</Nome>
+								<Endereco>Rua Humaitá, 275, Humaitá, Rio de Janeiro - RJ</Endereco>
+								<Area>11686.77</Area>
+								<NumUnidades>26</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo</OutrasCaractRelevantes>
+								<PercentVacancia>0.020505</PercentVacancia>
+								<PercentInadimplencia>0.00456843048456841</PercentInadimplencia>
+								<PercentReceitasFII>0.045007</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Serviços</SetorAtuacao><PercentReceitaImovel>0.755742</PercentReceitaImovel><PercentReceitasFII>0.034014</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Botafogo Trade Center</Nome>
+								<Endereco>Rua Voluntários da Pátria, 113, Botafogo, Rio de Janeiro - RJ</Endereco>
+								<Area>8083</Area>
+								<NumUnidades>13</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo</OutrasCaractRelevantes>
+								<PercentVacancia>0.002</PercentVacancia>
+								<PercentInadimplencia>0.00158875512343288</PercentInadimplencia>
+								<PercentReceitasFII>0.015882</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Serviços</SetorAtuacao><PercentReceitaImovel>0.095532</PercentReceitaImovel><PercentReceitasFII>0.001517</PercentReceitasFII></Inquilino><Inquilino><SetorAtuacao>Indústria</SetorAtuacao><PercentReceitaImovel>0.324448</PercentReceitaImovel><PercentReceitasFII>0.005153</PercentReceitasFII></Inquilino><Inquilino><SetorAtuacao>Comércio</SetorAtuacao><PercentReceitaImovel>0.091007</PercentReceitaImovel><PercentReceitasFII>0.001445</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Buenos Aires Corporate</Nome>
+								<Endereco>Rua Buenos Aires, 15, Centro, Rio de Janeiro - RJ</Endereco>
+								<Area>6886.875</Area>
+								<NumUnidades>11</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo</OutrasCaractRelevantes>
+								<PercentVacancia>0.018546</PercentVacancia>
+								<PercentInadimplencia>0.00455048625075694</PercentInadimplencia>
+								<PercentReceitasFII>0.002596</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Serviços</SetorAtuacao><PercentReceitaImovel>0.992967</PercentReceitaImovel><PercentReceitasFII>0.002578</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>CD Santa Cruz</Nome>
+								<Endereco>Estrada da Lama Preta, 2.805, Santa Cruz, Rio de Janeiro - RJ</Endereco>
+								<Area>64860.17</Area>
+								<NumUnidades>1</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo (Centro de distribuição )</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0</PercentInadimplencia>
+								<PercentReceitasFII>0.066476</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Comércio</SetorAtuacao><PercentReceitaImovel>1</PercentReceitaImovel><PercentReceitasFII>0.066476</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Edifício Madison</Nome>
+								<Endereco>Rua Gomes de Carvalho, 1.195, Vila Olimpia, São Paulo - SP</Endereco>
+								<Area>8329.32</Area>
+								<NumUnidades>13</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo</OutrasCaractRelevantes>
+								<PercentVacancia>0.002291</PercentVacancia>
+								<PercentInadimplencia>0.051147492592238</PercentInadimplencia>
+								<PercentReceitasFII>0.024638</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Serviços</SetorAtuacao><PercentReceitaImovel>0.54623</PercentReceitaImovel><PercentReceitasFII>0.013458</PercentReceitasFII></Inquilino><Inquilino><SetorAtuacao>Indústria</SetorAtuacao><PercentReceitaImovel>0.147432</PercentReceitaImovel><PercentReceitasFII>0.003632</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Edifício Bela Paulista</Nome>
+								<Endereco>Avenida Paulista, 2.421, Bela Vista, São Paulo - SP</Endereco>
+								<Area>6520.56</Area>
+								<NumUnidades>14</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0.0177421458511127</PercentInadimplencia>
+								<PercentReceitasFII>0.019425</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Serviços</SetorAtuacao><PercentReceitaImovel>0.849043</PercentReceitaImovel><PercentReceitasFII>0.016492</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Edifício Joaquim Floriano</Nome>
+								<Endereco>Rua Joaquim Floriano, 913, Itaim Bibi, São Paulo - SP</Endereco>
+								<Area>3898.64</Area>
+								<NumUnidades>16</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário de 16 conjuntos</OutrasCaractRelevantes>
+								<PercentVacancia>0.002603</PercentVacancia>
+								<PercentInadimplencia>0.105840553727391</PercentInadimplencia>
+								<PercentReceitasFII>0.011985</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Serviços</SetorAtuacao><PercentReceitaImovel>0.535621</PercentReceitaImovel><PercentReceitasFII>0.00642</PercentReceitasFII></Inquilino><Inquilino><SetorAtuacao>Indústria</SetorAtuacao><PercentReceitaImovel>0.311035</PercentReceitaImovel><PercentReceitasFII>0.003728</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>CD Mogi das Cruzes</Nome>
+								<Endereco>Rodovia Mogi-Dutra (SP-088), 11.100 (km 41,4), Mogi das Cruzes - SP</Endereco>
+								<Area>69113.25</Area>
+								<NumUnidades>1</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo (Centro de distribuição )</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0</PercentInadimplencia>
+								<PercentReceitasFII>0.058455</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Indústria</SetorAtuacao><PercentReceitaImovel>1</PercentReceitaImovel><PercentReceitasFII>0.058455</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Global Jundiaí</Nome>
+								<Endereco>Avenida Caminho de Goiás, 100, Rodovia Anhanguera, km 66, Jundiaí - SP</Endereco>
+								<Area>41468.12</Area>
+								<NumUnidades>31</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo (Centro de distribuição )</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0</PercentInadimplencia>
+								<PercentReceitasFII>0.025657</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Indústria</SetorAtuacao><PercentReceitaImovel>0.81539</PercentReceitaImovel><PercentReceitasFII>0.020921</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>CD Pouso Alegre</Nome>
+								<Endereco>Rodovia Fernão Dias, km 863, Algodão, Pouso Alegre - MG</Endereco>
+								<Area>87750</Area>
+								<NumUnidades>1</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo (Centro de distribuição )</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0</PercentInadimplencia>
+								<PercentReceitasFII>0.070777</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Indústria</SetorAtuacao><PercentReceitaImovel>1</PercentReceitaImovel><PercentReceitasFII>0.070777</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>CD Itaqua</Nome>
+								<Endereco>Rua do Níquel, 205, Parque Industrial, Itaquaquecetuba - SP</Endereco>
+								<Area>30698</Area>
+								<NumUnidades>1</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo (Centro de distribuição )</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0</PercentInadimplencia>
+								<PercentReceitasFII>0.026717</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Comércio</SetorAtuacao><PercentReceitaImovel>1</PercentReceitaImovel><PercentReceitasFII>0.026717</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Boulevard Corporate Tower</Nome>
+								<Endereco>Avenida dos Andradas, 3000, Santa Efigênia, Belo Horizonte - MG</Endereco>
+								<Area>20426.18</Area>
+								<NumUnidades>68</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário de 68 conjuntos</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0</PercentInadimplencia>
+								<PercentReceitasFII>0.0537</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Serviços</SetorAtuacao><PercentReceitaImovel>0.628131</PercentReceitaImovel><PercentReceitasFII>0.033731</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Edifício Diogo Moreira</Nome>
+								<Endereco>Rua Diogo Moreira, 184, São Paulo - SP</Endereco>
+								<Area>12104.57</Area>
+								<NumUnidades>1</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0</PercentInadimplencia>
+								<PercentReceitasFII>0.0746940000000001</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Indústria</SetorAtuacao><PercentReceitaImovel>1</PercentReceitaImovel><PercentReceitasFII>0.074693</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Edifício Condomínio São Luiz, Torre IV</Nome>
+								<Endereco>Avenida Presidente Juscelino Kubitschek, 1.830, São Paulo - SP</Endereco>
+								<Area>11354.46</Area>
+								<NumUnidades>12</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário de 12 conjuntos</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0</PercentInadimplencia>
+								<PercentReceitasFII>0.037047</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Serviços</SetorAtuacao><PercentReceitaImovel>0.663721</PercentReceitaImovel><PercentReceitasFII>0.024589</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Edifício Rochaverá - Torre Crystal</Nome>
+								<Endereco>Av. Nações Unidas, 14.171 , São Paulo - SP</Endereco>
+								<Area>53400</Area>
+								<NumUnidades>124</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário de 57% do ativo</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0</PercentInadimplencia>
+								<PercentReceitasFII>0.136397</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Serviços</SetorAtuacao><PercentReceitaImovel>0.085096</PercentReceitaImovel><PercentReceitasFII>0.011607</PercentReceitasFII></Inquilino><Inquilino><SetorAtuacao>Indústria</SetorAtuacao><PercentReceitaImovel>0.258016</PercentReceitaImovel><PercentReceitasFII>0.035193</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>Edifício Rochaverá - Torres Ebony e Marble</Nome>
+								<Endereco>Av. Nações Unidas, 14.171 , São Paulo - SP</Endereco>
+								<Area>56790.8928390368</Area>
+								<NumUnidades>132</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário de 20% do ativo</OutrasCaractRelevantes>
+								<PercentVacancia>0.00159</PercentVacancia>
+								<PercentInadimplencia>0.0141536691233038</PercentInadimplencia>
+								<PercentReceitasFII>0.038431</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Serviços</SetorAtuacao><PercentReceitaImovel>0.294263</PercentReceitaImovel><PercentReceitasFII>0.011309</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+							<Imovel>
+								<Nome>CD Cabreúva</Nome>
+								<Endereco>Rod. Dom Gabriel Paulino Bueno Couto, km 82 - Cabreúva - SP28,42</Endereco>
+								<Area>178730.339959225</Area>
+								<NumUnidades>1</NumUnidades>
+								<OutrasCaractRelevantes>Proprietário do ativo (Centro de distribuição )</OutrasCaractRelevantes>
+								<PercentVacancia>0</PercentVacancia>
+								<PercentInadimplencia>0</PercentInadimplencia>
+								<PercentReceitasFII>0.032618</PercentReceitasFII>
+								<Inquilinos><Inquilino><SetorAtuacao>Comércio</SetorAtuacao><PercentReceitaImovel>1</PercentReceitaImovel><PercentReceitasFII>0.032618</PercentReceitasFII></Inquilino></Inquilinos></Imovel>
+						</LstImovRendaAcabados>
+						<DistrContratosPrazo>
+							<AteTresMeses percentReceitaImovel="0.026041" percentReceitasFII="0.019283">Até 3 meses</AteTresMeses>
+							<TresAteSeisMeses percentReceitaImovel="0.027566" percentReceitasFII="0.020413">De 3 meses e 1 dia a 6 meses</TresAteSeisMeses>
+							<SeisAteNoveMeses percentReceitaImovel="0.215953" percentReceitasFII="0.159914">De 6 meses e 1 dia a 9 meses</SeisAteNoveMeses>
+							<NoveAteDozeMeses percentReceitaImovel="0.085867" percentReceitasFII="0.063585">De 9 meses e 1 dia a 12 meses</NoveAteDozeMeses>
+							<DozeAteQuinzeMeses percentReceitaImovel="0.006671" percentReceitasFII="0.00494">De 12 meses e 1 dia a 15 meses</DozeAteQuinzeMeses>
+							<QuinzeAteDezoitoMeses percentReceitaImovel="0.050614" percentReceitasFII="0.03748">De 15 meses e 1 dia a 18 meses</QuinzeAteDezoitoMeses>
+							<DezoitoAteVinteUmMeses percentReceitaImovel="0.013868" percentReceitasFII="0.01027">De 18 meses e 1 dia a 21 meses</DezoitoAteVinteUmMeses>
+							<VinteUmAteVinteQuatroMeses percentReceitaImovel="0.009349" percentReceitasFII="0.006923">De 21 meses e 1 dia a 24 meses</VinteUmAteVinteQuatroMeses>
+							<VinteQuatroAteVinteSeteMeses percentReceitaImovel="0.020639" percentReceitasFII="0.015284">De 24 meses e 1 dia a 27 meses</VinteQuatroAteVinteSeteMeses>
+							<VinteSeteAteTrintaMeses percentReceitaImovel="0.017349" percentReceitasFII="0.012847">De 27 meses e 1 dia a 30 meses</VinteSeteAteTrintaMeses>
+							<TrintaAteTrintaTresMeses percentReceitaImovel="0.038886" percentReceitasFII="0.028795">De 30 meses e 1 dia a 33 meses</TrintaAteTrintaTresMeses>
+							<TrintaTresAteTrintaSeisMeses percentReceitaImovel="0.03641" percentReceitasFII="0.026962">De 33 meses e 1 dia a 36 meses</TrintaTresAteTrintaSeisMeses>
+							<AcimaTrintaSeisMeses percentReceitaImovel="0.434611" percentReceitasFII="0.321828">Acima de 36 meses</AcimaTrintaSeisMeses>
+							<PrazoIndeterminado percentReceitaImovel="0.016176" percentReceitasFII="0.011978">Prazo indeterminado</PrazoIndeterminado>
+						</DistrContratosPrazo>
+						<DistrContratosIndexador>
+							<IGPM percentReceitaImovel="0.207627" percentReceitasFII="0.153748"/>
+							<INPC percentReceitaImovel="0" percentReceitasFII="0"/>
+							<IPCA percentReceitaImovel="0.792373" percentReceitasFII="0.586754"/>
+							<INCC percentReceitaImovel="0" percentReceitasFII="0"/>
+							<OutrosIndicadores>
+							</OutrosIndicadores>
+						</DistrContratosIndexador>
+						<CaractContratuaisComuns>Cláusula de reajuste padrão
+Tanto para contratos típicos quanto os atípicos é previsto que o valor do aluguel será corrigido monetariamente a cada período de 12 (doze) meses contatos a partir do início do contrato, ou em período menor, caso a legislação assim o permita.
+ Os reajustes previstos são de automática aplicação. Eles se referem tão somente às hipóteses de inflação, sendo que, no caso de ocorrência de deflação, o valor avençado entre as partes para o aluguel em moeda corrente nacional será mantido.
+Indexadores
+Atualmente só possuímos 2 índices de reajustes na carteira do Fundo Kinea Renda: IGPM  e IPCA e a definição do índice depende da negociação comercial entre as partes.
+Cláusula de rescisão padrão
+Para os contratos típicos de locação:
+Em caso de solicitação pelo inquilino de rescisão do contrato antes do decurso de seu prazo, deverá fazê-lo respeitando o aviso prévio,quando aplicável, e também deverá  pagar a multa por rescisão antecipada, conforme o caso. O inquilino poderá optar por não cumprir o aviso prévio estabelecido devendo neste caso efetuar o pagamento do valor equivalente a aluguel e encargos do período não cumprido. Além disso, caso aplicável, deverá devolver eventuais valores referentes aos aluguéis que foram isentos ou sofreram desconto temporários de maneira integral ou proporcional. 
+Os contratos estabelecem ainda que o andar deve ser devolvido da mesma forma como estava no início da locação.
+Para os contratos atípicos de locação:
+A cláusula de rescisão estabelece que o inquilino precisa efetuar o pagamento do saldo remanescente do contrato.
+Garantias exigidas
+A garantia do contrato de locação é definida em negociação comercial entre as partes. Exemplificativamente poderão ser aceitos: fiança bancária, seguro fiança, caução, fiador, entre outros.</CaractContratuaisComuns>
+						<CaractContratuaisIndividual>
+							<Imovel>
+								<NomeOuEndereco>N/A</NomeOuEndereco>
+								<CaractContratuais>N/A</CaractContratuais>
+							</Imovel>
+						</CaractContratuaisIndividual>
+						<PoliticaContratacaoSeguro>O procedimento atual prevê que, sempre que comercialmente acordado, o inquilino fica responsável pela contratação dos seguros aplicáveis. O gestor do Fundo acompanha e valida referidas contratações.Para os demais casos, o Fundo realiza a contratação assessorado por corretora de seguros de primeira linha .</PoliticaContratacaoSeguro>
+					</ImoveisRendaAcabados>
+					<ImoveisRendaConstrucao>
+						<LstImovRendaConstrucao>
+						</LstImovRendaConstrucao>
+						<JustificativaDesempenho>
+						</JustificativaDesempenho>
+						<PoliticaContratacaoSeguro xsi:nil="true"/>
+					</ImoveisRendaConstrucao>
+					<ImoveisVendaAcabados>
+						<LstImovVendaAcabados>
+						</LstImovVendaAcabados>
+						<PoliticaContratacaoSeguro xsi:nil="true"/>
+					</ImoveisVendaAcabados>
+					<ImoveisVendaConstrucao>
+						<LstImovVendaConstrucao>
+						</LstImovVendaConstrucao>
+						<JustificativaDesempenho>
+						</JustificativaDesempenho>
+						<PoliticaContratacaoSeguro xsi:nil="true"/>
+					</ImoveisVendaConstrucao>
+				</Imoveis>
+				<OutrosDireitosReais>
+				</OutrosDireitosReais>
+			</DireitosReaisImoveis>
+			<AtivosFinanceiros>
+				<FII>
+				</FII>
+				<CriCra>
+					<Emissor>
+						<Companhia>BANCO BRADESCO SA  CRI  14B0455020 (COMPROMISSADA)</Companhia>
+						<CNPJ>60746948000112</CNPJ>
+						<Emissao>2</Emissao>
+						<Serie>232</Serie>
+						<Quantidade>182</Quantidade>
+						<Valor>53472091.9861</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>63752</Quantidade>
+						<Valor>59291595</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>2484</Quantidade>
+						<Valor>2310207.08</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>2454</Quantidade>
+						<Valor>2282306.03</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>3765</Quantidade>
+						<Valor>3501581.99</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1445</Quantidade>
+						<Valor>1343900.66</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1752</Quantidade>
+						<Valor>1629421.42</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>784</Quantidade>
+						<Valor>729147.49</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1276</Quantidade>
+						<Valor>1186724.73</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1382</Quantidade>
+						<Valor>1285308.45</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>3582</Quantidade>
+						<Valor>3331385.58</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>2578</Quantidade>
+						<Valor>2397630.38</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>2728</Quantidade>
+						<Valor>2537135.64</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>2884</Quantidade>
+						<Valor>2682221.11</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1263</Quantidade>
+						<Valor>1174634.28</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>3525</Quantidade>
+						<Valor>3278373.58</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1334</Quantidade>
+						<Valor>1240666.77</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1124</Quantidade>
+						<Valor>1045359.4</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1175</Quantidade>
+						<Valor>1092791.19</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1166</Quantidade>
+						<Valor>1084420.88</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>37179</Quantidade>
+						<Valor>34577773.41</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>3337</Quantidade>
+						<Valor>3103526.99</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>953</Quantidade>
+						<Valor>886323.41</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>4077</Quantidade>
+						<Valor>3791752.93</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>2010</Quantidade>
+						<Valor>1869370.47</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>18409</Quantidade>
+						<Valor>17121015.38</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>10503</Quantidade>
+						<Valor>9768158.21</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>460</Quantidade>
+						<Valor>345304.63</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>460</Quantidade>
+						<Valor>345304.44</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>2210</Quantidade>
+						<Valor>1658963.53</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>2209</Quantidade>
+						<Valor>1658211.98</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>2136</Quantidade>
+						<Valor>1603414.52</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>2135</Quantidade>
+						<Valor>1602663</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>183</Quantidade>
+						<Valor>137371.19</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>184</Quantidade>
+						<Valor>138121.78</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>5015</Quantidade>
+						<Valor>3764571.08</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>5016</Quantidade>
+						<Valor>3765319.73</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>5245</Quantidade>
+						<Valor>3937223.39</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>5245</Quantidade>
+						<Valor>3937221.29</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>2609</Quantidade>
+						<Valor>1958477.76</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>2609</Quantidade>
+						<Valor>1958476.71</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>4339</Quantidade>
+						<Valor>3257123.41</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>4340</Quantidade>
+						<Valor>3257872.33</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>3438</Quantidade>
+						<Valor>2580776.74</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>3437</Quantidade>
+						<Valor>2580024.7</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>4248</Quantidade>
+						<Valor>3188813.15</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>4249</Quantidade>
+						<Valor>3189562.11</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>4717</Quantidade>
+						<Valor>3540873.74</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>4717</Quantidade>
+						<Valor>3540871.84</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>4721</Quantidade>
+						<Valor>3543876.39</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>4720</Quantidade>
+						<Valor>3543123.83</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>6120</Quantidade>
+						<Valor>4594052.84</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>6120</Quantidade>
+						<Valor>4594050.39</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775385</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>3</Serie>
+						<Quantidade>4559</Quantidade>
+						<Valor>3422269.1</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  19I0775386</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>9</Emissao>
+						<Serie>4</Serie>
+						<Quantidade>4559</Quantidade>
+						<Valor>3422267.27</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1960</Quantidade>
+						<Valor>1822868.71</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>3699</Quantidade>
+						<Valor>3440199.68</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>2961</Quantidade>
+						<Valor>2753833.81</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>4104</Quantidade>
+						<Valor>3816863.88</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>6770</Quantidade>
+						<Valor>6296337.34</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>4805</Quantidade>
+						<Valor>4468818.45</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>4602</Quantidade>
+						<Valor>4280021.34</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>5122</Quantidade>
+						<Valor>4763639.57</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>5270</Quantidade>
+						<Valor>4901284.75</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>4630</Quantidade>
+						<Valor>4306062.32</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>1470</Quantidade>
+						<Valor>1367151.53</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>792</Quantidade>
+						<Valor>736587.77</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>575</Quantidade>
+						<Valor>534770.16</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>3257</Quantidade>
+						<Valor>3029124.18</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>7304</Quantidade>
+						<Valor>6792976.06</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>3600</Quantidade>
+						<Valor>3348126.21</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>4829</Quantidade>
+						<Valor>4491139.29</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>7278</Quantidade>
+						<Valor>6768795.15</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>656</Quantidade>
+						<Valor>610103</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>7192</Quantidade>
+						<Valor>6688812.13</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>9556</Quantidade>
+						<Valor>8887415.01</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>5726</Quantidade>
+						<Valor>5325380.74</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>5136</Quantidade>
+						<Valor>4776660.06</Valor>
+					</Emissor>
+					<Emissor>
+						<Companhia>VERT COMPANHIA SECURITIZADORA  CRI  21E0669785</Companhia>
+						<CNPJ>25005683000109</CNPJ>
+						<Emissao>43</Emissao>
+						<Serie>1</Serie>
+						<Quantidade>2533</Quantidade>
+						<Valor>2355778.8</Valor>
+					</Emissor>
+				</CriCra>
+				<LciLca>
+				</LciLca>
+				<LIG>
+				</LIG>
+				<CEPAC>
+				</CEPAC>
+				<Acoes>
+				</Acoes>
+				<AcoesSocFII>
+					<Emissor>
+						<Sociedade>N.L.P.S.P.E. EMPREENDIMENTOS E PARTICIPA</Sociedade>
+						<CNPJ>33679741000108</CNPJ>
+						<Quantidade>5062187</Quantidade>
+						<Valor>-639501.34</Valor>
+					</Emissor>
+				</AcoesSocFII>
+				<CotasSocFII>
+					<Emissor>
+						<Sociedade>RT 105 EMPREENDIMENTOS E PARTICIPACOES L</Sociedade>
+						<CNPJ>41584555000105</CNPJ>
+						<Quantidade>80000100</Quantidade>
+						<Valor>78518911.93</Valor>
+					</Emissor>
+				</CotasSocFII>
+				<FIA>
+				</FIA>
+				<FIP>
+				</FIP>
+				<FIDC>
+				</FIDC>
+				<OutrasCotasFI>
+				</OutrasCotasFI>
+				<OutrosAtivosFinanceiros>
+				</OutrosAtivosFinanceiros>
+			</AtivosFinanceiros>
+			<AtivosNecessidadeLiquidez>
+				<Disponibilidades>300240.25</Disponibilidades>
+				<TitulosPublicos>63251843.32</TitulosPublicos>
+				<TitulosPrivados xsi:nil="true"/>
+				<FundosRendaFixa xsi:nil="true"/>
+			</AtivosNecessidadeLiquidez>
+		</InfoTipoAtivo>
+		<AquisicoesAlienacoes>
+			<Terrenos>
+				<Aquisicoes>
+				</Aquisicoes>
+				<Alienacoes>
+				</Alienacoes>
+			</Terrenos>
+			<Imoveis>
+				<Aquisicoes>
+				</Aquisicoes>
+				<Alienacoes>
+					<Imovel>
+						<Nome>Pib Sumaré</Nome>
+						<Endereco>Avenida Parque Industrial, 580, Sumaré - SP</Endereco>
+						<DataAlienacao>2026-08-19</DataAlienacao>
+						<Area>13835.56</Area>
+						<NumUnidades>1</NumUnidades>
+						<OutrasCaractRelevantes>Proprietário do ativo (Centro de distribuição )</OutrasCaractRelevantes>
+						<PercentTotalInvestido>0.00616066363338844</PercentTotalInvestido>
+						<PercentPL>0.00562962896608339</PercentPL>
+					</Imovel>
+				</Alienacoes>
+			</Imoveis>
+		</AquisicoesAlienacoes>
+		<OutrasInfo>
+			<RentabilidadeGarantida>
+				<AtivosGarantiaRent>
+					<Ativo>
+						<Nome>Edifício Rochaverá - Torre Crystal</Nome>
+						<PercentGarantidoRel xsi:nil="true"/>
+						<Garantidor>LESATH EMPREENDIMENTOS E PARTICIPAÇÕES LTDA.</Garantidor>
+						<PrincipaisCaractGarantia>Limitada a R$ 70.338.000,00 para compor a rentabilidade alvo do Fundo.</PrincipaisCaractGarantia>
+					</Ativo>
+				</AtivosGarantiaRent>
+				<RentEfetivaVigGarantia>
+					<Rentabilidade>
+						<MesReferencia>jul/26</MesReferencia>
+						<RentEfetivaFIIMes>0.00984982791909612</RentEfetivaFIIMes>
+						<RentAufAusenciaGarantia>0.00984982791909612</RentAufAusenciaGarantia>
+					</Rentabilidade>
+					<Rentabilidade>
+						<MesReferencia>ago/26</MesReferencia>
+						<RentEfetivaFIIMes>0.00562022771569723</RentEfetivaFIIMes>
+						<RentAufAusenciaGarantia>0.00562022771569723</RentAufAusenciaGarantia>
+					</Rentabilidade>
+					<Rentabilidade>
+						<MesReferencia>set/26</MesReferencia>
+						<RentEfetivaFIIMes>0.00543954057429744</RentEfetivaFIIMes>
+						<RentAufAusenciaGarantia>0.00543954057429744</RentAufAusenciaGarantia>
+					</Rentabilidade>
+				</RentEfetivaVigGarantia>
+			</RentabilidadeGarantida>
+		</OutrasInfo>
+		<DemonstracoesContabilFinanc>
+			<AtivosImobiliarios>
+				<Estoques>
+					<ReceitasVenda/>
+					<CustoImovEstoque/>
+					<AjusteValor/>
+					<OutrasRecOuDesp/>
+					<ResultadoLiquido contabil="0" financeiro="0"/>
+				</Estoques>
+				<PropriedadesInvest>
+					<ReceitasAlugueis contabil="80161091.35" financeiro="79713024.75"/>
+					<DespManutencaoConservacao contabil="-1299891.78" financeiro="-1299891.78"/>
+					<ReceitasVenda contabil="6927059.6" financeiro="16886835.29"/>
+					<CustoPropriedadesVendidas/>
+					<AjusteValor/>
+					<OutrasRecOuDesp contabil="1951164.76" financeiro="3246530.46"/>
+					<ResultadoLiquido contabil="87739423.93" financeiro="98546498.72"/>
+				</PropriedadesInvest>
+				<TVM>
+					<ReceitasJuros contabil="8394888.09" financeiro="9057327.14"/>
+					<AjusteValor contabil="11739490.94"/>
+					<ResultadoVenda/>
+					<OutrasRecOuDesp contabil="-29219.37"/>
+					<ResultadoLiquido contabil="20105159.66" financeiro="9057327.14"/>
+				</TVM>
+				<ResultadoLiquidoTotal contabil="107844583.59" financeiro="107603825.86"/>
+			</AtivosImobiliarios>
+			<RecursosLiquidez>
+				<ReceitasJurosAplicacoes contabil="3339592.62" financeiro="3339592.62"/>
+				<AjusteValorAplicacoes/>
+				<ResultadoVendaAplicacoes/>
+				<OutrasRecOuDespAplicacoes contabil="-836100.4" financeiro="-836100.4"/>
+				<ResultadoLiquido contabil="2503492.22" financeiro="2503492.22"/>
+			</RecursosLiquidez>
+			<ResultadoLiquidoDerivativos/>
+			<OutrasReceitasDespesas>
+				<TaxaAdministracao contabil="-12550524.18" financeiro="-12443721.87"/>
+				<TaxaDesempenho/>
+				<ConsultoriaEspecializada contabil="-1034440.58" financeiro="-1034440.58"/>
+				<EmpresaEspecializada/>
+				<FormadorMercado/>
+				<CustodiaTitulosValores contabil="-11.46" financeiro="-11.46"/>
+				<AuditoriaIndependente contabil="-26095.85" financeiro="-84632.6"/>
+				<RepresentantesCotistas/>
+				<TaxasImpostosContribuicoes contabil="-135376.58" financeiro="-114388.05"/>
+				<ComissoesEmolumentos contabil="-22240" financeiro="-22240"/>
+				<HonorariosDespesasDefesas contabil="-252919.83" financeiro="-252919.83"/>
+				<GastosContratosSeguros contabil="278314.32" financeiro="272062.85"/>
+				<DespesasAvaliacoes/>
+				<TaxasIngressoSaidaFundos/>
+				<DespesasRegistroCartorio/>
+				<OutrasRecOuDesp contabil="-3705.67" financeiro="-6966.04"/>
+				<Total contabil="-13746999.83" financeiro="-13687257.58"/>
+			</OutrasReceitasDespesas>
+			<ResultadoTrimestralLiquido contabil="96601075.98" financeiro="96420060.5"/>
+		</DemonstracoesContabilFinanc>
+		<DistrResultadoAcumulado>
+			<ResultadoFinanLiqAcumulado>96420060.5</ResultadoFinanLiqAcumulado>
+			<PercentResultFinanLiqAcumulado>91599057.475</PercentResultFinanLiqAcumulado>
+			<ParcelaDistribuidaTriSeguinte>0</ParcelaDistribuidaTriSeguinte>
+			<ParcelasRendimentosRetidos>
+			</ParcelasRendimentosRetidos>
+			<LucroContabil>0</LucroContabil>
+			<ResultadoFinanceiroExcedeMinimo>1474297.63</ResultadoFinanceiroExcedeMinimo>
+			<RendimentosDeclarados>93073355.105</RendimentosDeclarados>
+			<RendimentosPagosAntec>-62048903.4</RendimentosPagosAntec>
+			<RendimentoPagar>31024451.705</RendimentoPagar>
+			<ResultadoLiquidoDeclarado>0.96529</ResultadoLiquidoDeclarado>
+		</DistrResultadoAcumulado>
+	</InformeTrimestral>
+</DadosEconomicoFinanceiros>

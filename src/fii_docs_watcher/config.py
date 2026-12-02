@@ -107,6 +107,21 @@ class PathsConfig:
     def inbox_dir(self) -> Path:
         return self.documents_root / "_inbox"
 
+    @property
+    def history_file(self) -> Path:
+        """Pipeline B's database. Permanent, unlike the manifest."""
+        return self.data_root / "history.sqlite"
+
+    @property
+    def history_lock_file(self) -> Path:
+        """Pipeline B's own lock, so neither pipeline ever waits on the other."""
+        return self.data_root / "history.lock"
+
+    @property
+    def reports_dir(self) -> Path:
+        """Per-fund evolutionary reports. Not a date, so purge leaves it alone."""
+        return self.documents_root / "_reports"
+
 
 @dataclass(frozen=True)
 class RetentionConfig:
@@ -188,6 +203,24 @@ class DownloadConfig:
 
 
 @dataclass(frozen=True)
+class HistoryConfig:
+    """Pipeline B: how far back the structured-filing history reaches.
+
+    `months` is the default depth for every fund; a scope may override it with
+    `history_months` in funds.yaml. Widening it backfills the missing span on
+    the next sync; narrowing it never deletes what is already stored.
+
+    `revalidate_months` is how far back every sync re-reads the listing to
+    pick up a re-filing's `Inativo` mark or a withdrawal. Re-filings arrive
+    late -- KNRI11's 31/12/2025 quarterly was re-filed six months after the
+    original -- and the reports must not keep showing the replaced numbers.
+    """
+
+    months: int = 24
+    revalidate_months: int = 6
+
+
+@dataclass(frozen=True)
 class FilesConfig:
     directory_mode: int = 0o755
     file_mode: int = 0o644
@@ -210,6 +243,7 @@ class Config:
     audit: AuditConfig = field(default_factory=AuditConfig)
     download: DownloadConfig = field(default_factory=DownloadConfig)
     files: FilesConfig = field(default_factory=FilesConfig)
+    history: HistoryConfig = field(default_factory=HistoryConfig)
     # Where these settings came from, or None when the built-in defaults are in
     # use. Reported by `doctor` and at the start of a run so that "which archive
     # am I operating on?" is never a guess.
@@ -262,6 +296,7 @@ _SECTIONS: dict[str, type] = {
     "audit": AuditConfig,
     "download": DownloadConfig,
     "files": FilesConfig,
+    "history": HistoryConfig,
     "logging": LoggingConfig,
 }
 
@@ -470,6 +505,12 @@ def _validate(config: Config) -> None:
     if config.audit.frequency not in {"daily", "weekly", "never"}:
         raise ConfigError(
             f"[audit].frequency must be daily, weekly or never, got {config.audit.frequency!r}"
+        )
+    if config.history.months < 1:
+        raise ConfigError(f"[history].months must be >= 1, got {config.history.months}")
+    if config.history.revalidate_months < 1:
+        raise ConfigError(
+            f"[history].revalidate_months must be >= 1, got {config.history.revalidate_months}"
         )
     if config.logging.format not in {"text", "json"}:
         raise ConfigError(f"[logging].format must be text or json, got {config.logging.format!r}")

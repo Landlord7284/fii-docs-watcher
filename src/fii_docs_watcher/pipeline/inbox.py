@@ -26,15 +26,21 @@ import os
 from collections import defaultdict
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
-from ..clock import RetentionWindow, timestamp, to_dir_name, today
+from ..clock import RetentionWindow, source_tz, timestamp, to_dir_name, today
 from ..config import Config
 from ..manifest.repo import LocalState, ManifestDocument, ManifestRepo
 
 log = logging.getLogger(__name__)
+
+# Pipeline B's one-page cards for structured filings, written into the same
+# day directories. Listed here by name only -- A never opens them -- so that
+# the daily question "what arrived?" has one answer. Defined on this side so
+# Pipeline A carries no dependency on B's rendering libraries.
+CARD_SUFFIX = ".ficha.pdf"
 
 
 @dataclass
@@ -105,9 +111,11 @@ def render(
     *,
     for_date: date,
     window: RetentionWindow,
+    cards: list[Path] | None = None,
 ) -> str:
     """Render the index. Grouped by delivery date, newest first."""
     superseded = superseded or []
+    cards = cards or []
     by_delivery: dict[str, list[ManifestDocument]] = defaultdict(list)
     for document in documents:
         by_delivery[document.delivery_date].append(document)
@@ -120,7 +128,7 @@ def render(
         "",
     ]
 
-    if not documents and not superseded:
+    if not documents and not superseded and not cards:
         lines += [
             "Nothing new arrived today.",
             "",
@@ -136,6 +144,20 @@ def render(
         for document in sorted(group, key=lambda d: (d.fund_description or "", d.document_id)):
             name = document.fund_description or f"entity {document.fundosnet_id}"
             lines.append(f"- [{name}]({_link(document)}) — {_entry(document)}")
+        lines.append("")
+
+    if cards:
+        # Cards are written into the delivery-date directory like any document;
+        # their names already carry the fund, the filing and its identity.
+        lines.append(f"## Structured filings ({len(cards)})")
+        lines.append("")
+        lines.append("One-page cards for distributions and the monthly, quarterly and annual")
+        lines.append("reports, rendered from the structured XML by `history sync`.")
+        lines.append("")
+        for card in sorted(cards, key=lambda c: (c.parent.name, c.name), reverse=True):
+            link = "../" + quote(f"{card.parent.name}/{card.name}")
+            title = card.name.removesuffix(CARD_SUFFIX)
+            lines.append(f"- [{title}]({link}) — filed {card.parent.name}")
         lines.append("")
 
     if superseded:
@@ -178,6 +200,7 @@ def run(repo: ManifestRepo, config: Config, window: RetentionWindow) -> InboxRep
         inbox_dir.chmod(config.files.directory_mode)
 
     report = InboxReport()
+    cards_by_day = _cards_by_day(config, window)
     for day in window.dates():
         path = inbox_dir / f"{to_dir_name(day)}.md"
         # Today's index is always written. A past day is only rewritten, never
@@ -185,11 +208,12 @@ def run(repo: ManifestRepo, config: Config, window: RetentionWindow) -> InboxRep
         # was not there for.
         if day != for_date and not path.exists():
             continue
+        cards = cards_by_day.get(day, [])
 
         documents, superseded = _for_day(repo, day, window)
         _write_atomic(
             path,
-            render(documents, superseded, for_date=day, window=window),
+            render(documents, superseded, for_date=day, window=window, cards=cards),
             config.files.file_mode,
         )
         report.files_written += 1
@@ -210,6 +234,29 @@ def run(repo: ManifestRepo, config: Config, window: RetentionWindow) -> InboxRep
         },
     )
     return report
+
+
+def _cards_by_day(config: Config, window: RetentionWindow) -> dict[date, list[Path]]:
+    """Cards in the window's day directories, keyed by the day they were written.
+
+    Keyed on write time, like the documents are keyed on download time, so a
+    card produced by a backfill for Monday's filing shows up in today's index,
+    which is when it became readable. The clock is the source's, never the
+    host's.
+    """
+    by_day: dict[date, list[Path]] = defaultdict(list)
+    root = config.paths.documents_root
+    for day in window.dates():
+        directory = root / to_dir_name(day)
+        if not directory.is_dir():
+            continue
+        for path in directory.iterdir():
+            if not path.name.endswith(CARD_SUFFIX):
+                continue
+            with suppress(OSError):
+                written = datetime.fromtimestamp(path.stat().st_mtime, tz=source_tz()).date()
+                by_day[written].append(path)
+    return by_day
 
 
 def _for_day(

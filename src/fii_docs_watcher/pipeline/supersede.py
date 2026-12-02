@@ -53,6 +53,7 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from ..clock import RetentionWindow
 from ..config import Config
@@ -74,6 +75,35 @@ PENDING_STATES = frozenset(
 )
 
 
+class Publication(Protocol):
+    """What the R1/R2 rules read from a document.
+
+    A protocol rather than `ManifestDocument` because Pipeline B applies the
+    same rules to its own filings, and sharing the rules is the point: two
+    implementations of "what counts as a re-filing" would drift apart.
+    """
+
+    @property
+    def document_id(self) -> int: ...
+    @property
+    def version(self) -> int: ...
+    @property
+    def fundosnet_id(self) -> int: ...
+    @property
+    def category(self) -> str | None: ...
+    @property
+    def doc_type(self) -> str | None: ...
+    @property
+    def species(self) -> str | None: ...
+    @property
+    def reference_date(self) -> str | None: ...
+    @property
+    def reference_date_format(self) -> str | None: ...
+    @property
+    def identity(self) -> tuple[int, int]: ...
+
+
+
 @dataclass
 class SupersedeReport:
     detected: int = 0
@@ -84,7 +114,7 @@ class SupersedeReport:
     errors: list[str] = field(default_factory=list)
 
 
-def _group_key(document: ManifestDocument) -> tuple[object, ...] | None:
+def _group_key(document: Publication) -> tuple[object, ...] | None:
     """R2's grouping key, or None when the document cannot take part.
 
     Every component is normalised the way the source needs it: `tipoDocumento`
@@ -104,15 +134,13 @@ def _group_key(document: ManifestDocument) -> tuple[object, ...] | None:
     )
 
 
-def correlate(
-    documents: list[ManifestDocument],
-) -> list[tuple[ManifestDocument, ManifestDocument]]:
+def correlate[P: Publication](documents: list[P]) -> list[tuple[P, P]]:
     """Pair each superseded document with the publication that replaced it.
 
     Returns `(loser, winner)` pairs. Pure: it touches neither the database nor
     the filesystem, which is what makes the two rules cheap to pin down in tests.
     """
-    groups: dict[object, list[ManifestDocument]] = defaultdict(list)
+    groups: dict[object, list[P]] = defaultdict(list)
     for document in documents:
         # R1: every version of one id is a group by construction.
         groups[("id", document.document_id)].append(document)
@@ -122,7 +150,7 @@ def correlate(
 
     # A document can lose in both groups at once; the winner is the same either
     # way, so collapse on the loser's identity and keep the highest version seen.
-    best: dict[tuple[int, int], ManifestDocument] = {}
+    best: dict[tuple[int, int], P] = {}
     for members in groups.values():
         # Highest version wins; a tie goes to the higher id, which is the later
         # filing. Ties only happen in an R2 group holding two distinct documents,

@@ -72,6 +72,9 @@ class Scope:
     cnpj: str
     mode: ScopeMode = ScopeMode.FUND_AND_CLASSES
     ticker: str | None = None
+    # Months of structured-filing history Pipeline B keeps for this fund. None
+    # means the configured default, `[history].months`.
+    history_months: int | None = None
 
     # Filled in by the robot: an inspectable cache, overwritten on each sync.
     legal_name: str | None = None

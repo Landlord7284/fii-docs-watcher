@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `arquitetura-fii-monitor-pipeline-a-rev4.md` is the architecture and boundary-conditions document (revision 4; revision 3 is preserved beside it as history) for **Pipeline A** — a robot that downloads Brazilian real-estate fund (FII) documents daily from Fundos.NET and files them into per-day directories for human reading, over a sliding N-day retention window.
 
-Pipeline A is implemented in Python 3.12+ under `src/fii_docs_watcher/`, with three dependencies: `httpx`, `ruamel.yaml` (because §3.6 requires comments to survive a rewrite, which PyYAML cannot do) and `tzdata` (because `clock` resolves a zone at import time and a minimal Linux image ships no IANA database, making it a crash before any error handling runs). Everything else is standard library.
+Pipeline A is implemented in Python 3.12+ under `src/fii_docs_watcher/`, with three dependencies: `httpx`, `ruamel.yaml` (because §3.6 requires comments to survive a rewrite, which PyYAML cannot do) and `tzdata` (because `clock` resolves a zone at import time and a minimal Linux image ships no IANA database, making it a crash before any error handling runs). Pipeline B (below) adds one: `fpdf2` for its cards (pure Python, so the slim image needs no system fonts or rendering libraries) and its evolution reports. Everything else is standard library.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -e ".[dev]"
@@ -27,7 +27,7 @@ python -m fii_docs_watcher run --monitor   # the frequent profile: narrower wind
 
 **`USAGE.md` at the repo root is the user-facing command reference** — keep it in step with the CLI.
 
-Other subcommands: `list [QUERY]`, `rm QUERY`, `ticker QUERY`, `resolve`, `reconcile`, `purge`, `audit`, `status`. `doctor` and `status` print both discovery windows and which profile sweeps each. Exit codes: `0` clean, `1` ran with isolated failures, `2` bad configuration, `3` another instance holds the lock.
+Other subcommands: `list [QUERY]`, `rm QUERY`, `ticker QUERY`, `resolve`, `reconcile`, `purge`, `audit`, `status`, and Pipeline B's `history sync [--max-downloads N] | report | status`. `doctor` and `status` print both discovery windows and which profile sweeps each. Exit codes: `0` clean, `1` ran with isolated failures, `2` bad configuration, `3` another instance holds the lock.
 
 ## Container packaging
 
@@ -107,6 +107,26 @@ Since an early-stopped read cannot assert identities against `recordsFiltered`, 
 
 The inbox index follows: the body lists live versions only, and a trailing `## Superseded versions` section names the replaced ones without links, since their files are gone. **Every in-window index is regenerated each run**, not just today's — a document downloaded on Monday can be superseded on Wednesday, and Monday's index would otherwise keep a link to a deleted file. A past day's index is only *rewritten*, never invented: a first run must not fabricate indexes for days the robot was not there for.
 
+## Pipeline B — structured filings
+
+`src/fii_docs_watcher/history/` is the Pipeline B the spec reserves in §1, **widened** from the monthly report to all four structured filings: Rendimentos e Amortizações, Informe Mensal, Trimestral and Anual Estruturado. Fundos.NET XML is the **only** source. CVM open data (`dados.cvm.gov.br/dados/FII/DOC/INF_*`) was weighed and declined: it would only shorten a one-time backfill, at the permanent cost of a second column mapping that drifts independently of the XML, a precedence rule between the two, and rows with no `document_id` or raw XML. It can return later as an optional bulk importer without changing anything else.
+
+The §1 boundary holds: B shares only the downloader (`FnetClient`, `listing.scan`, `download.fetch`), never reads a file A wrote, never touches `manifest.sqlite`, and takes its own `history.lock`, so a sweep and a sync never wait on each other. A's `[download].formats` stays `["pdf"]`; B fetches its own XML.
+
+- **`history.sqlite` is permanent and migrates forward** (`store.MIGRATIONS`, `PRAGMA user_version`); a newer on-disk version is refused. The manifest's "rebuild, never migrate" rule must **not** be copied here — history can only be re-derived by a re-backfill.
+- **Lossless first, curated second.** Raw XML is kept forever and `facts` holds every leaf *and every attribute* (`path@attr`): the 2026 layout moved the monthly holder total into `<Cotistas total="…">` and nil'd the per-class children. Curated tables are rebuilt from stored bytes whenever `parse.PARSER_VERSION` changes, and hold **live filings only**. A missing tag is NULL, never 0.
+- **Re-filings, measured on KNRI11, refine §9.1:** a re-filing arrives as a new id at `versao` 2 while the original stays listed as `Inativo com visualização`; a withdrawal is `Cancelado`. `descricaoStatus` maps to `source_state`, and R1/R2 from `pipeline/supersede.py` (now generic over a `Publication` protocol) correlate winner and loser. Every sync rescans `[history].revalidate_months` (default 6) — KNRI's 31/12/2025 quarterly was re-filed six months later.
+- **Sync** backfills `[today − depth, today]` once (depth = `history_months:` on the scope, else `[history].months`, default 24) and afterwards rescans only the revalidation window. Downloads run **newest first**, committed one at a time, so an interrupted or `--max-downloads`-capped sync resumes and has already produced what a reader looks at first. Inactive, cancelled and superseded filings are never fetched.
+- **Reports are per filing type, never one document mixing cadences.** The Informe Mensal comes first: `history/forms.py` reproduces ANEXO 39-I line by line (number, label, XML path) and `history/evolution.py` reads the grid from `facts` -- not from the ~20-column curated table -- so every line of the form is there. The curated table still picks which filing stands for a competence, so a re-filing wins in both places. A blank cell is "not informed", an em dash is "the field did not exist in that layout"; a `legacy` line (e.g. `CedulasDebentures`, `Mandato`) appears only when some filing has it, and any body field no line maps is still shown under its XML path. The PDF is per fund, landscape, the latest six competences. Longer periods are the CSV's job: **one** `_reports/Informe-Mensal.csv` for every monitored fund, in **long** form (a row per fund × competence × reported line; columns in `evolution.LONG_COLUMNS`), because the user works it through Power Query rather than reading it. It is rewritten whole each run, never appended, so a re-filing replaces the original's rows; empty lines are omitted; `valor` has a decimal comma with percentages in percent, dates are ISO, `;`, UTF-8 with BOM, CNPJ masked. The other three types follow the same shape when added.
+- **The monthly card is the same form**, portrait, with the competence beside the month before and a `Var. m/m (%)` column (p.p. on lines that are already percentages), drawn by the same routine as the evolution.
+- **Ordering in `history/job.py` is load-bearing:** sync → tickers → cards → retire → reports. Cards come after every download (so a card compares with months the same backfill fetched) and after the ticker (so its filename carries it).
+
+**Stated deviation — `documents_root` gains a second writer.** B writes `<entity_prefix>_<Type>_<id>_V<NN>.ficha.pdf` into the delivery-date directory, atomically via `.tmp/`, only for delivery dates inside the retention window (a backfill never recreates a purged day), and deletes the card of a filing that stops being live. A's purge removes the cards with their day; `_reports/<name>/` is in `purge.PROTECTED_NAMES`. A's inbox lists `*.ficha.pdf` by **name only**, so A still never reads B's content.
+
+**Stated deviation — the ticker now has a native source**, reversing the closed decision below in part: the Rendimentos XML carries `CodNegociacao` beside `CodISIN`. An empty scope ticker is filled through the digest-protected `funds.yaml` save; one a person wrote is never replaced (a disagreement is a WARNING); a fund whose classes report different tickers is left alone; a fund that never paid has no notice. `add` deliberately does **not** probe for it — registration never queries Fundos.NET and has no Fundos.NET id yet — so the first `history sync` after resolution learns it.
+
+`docker/scheduler.py` runs `history sync` after every sweep firing when `HISTORY_ENABLED` (default on), serially, as its own child process.
+
 ## The spec is the authority
 
 `arquitetura-fii-monitor-pipeline-a-rev4.md` is the source of truth. It defines *what* and *why*, never *how*. Revision 4 differs from revision 3 in one area only: the two run profiles and the monitor's listing-gated discovery (§4.7), with the amendments to §4.2, §4.3, §4.5 and §4.6 that carry them. `monitor-discovery-analysis.md` is the dated design note behind that change — background, never authority.
@@ -120,9 +140,11 @@ Divergence from an invariant must be **stated and justified, never silent**.
 
 ## Language and naming — strict
 
-**All code, configuration, filenames, database schema, log output, comments, and documentation in this repository are in English.** The architecture document and day-to-day conversation are in Portuguese; that does not carry into the repository.
+**The engine is English; what the reader reads follows the source.** All code, configuration, filenames, database schema, log output, comments, and documentation in this repository are in English. The architecture document and day-to-day conversation are in Portuguese; that does not carry into the repository.
 
-The only exception is data we do not own: field and endpoint names in Fundos.NET responses are quoted verbatim when describing the wire format, and `CNPJ` keeps its regulatory name.
+Content rendered *for the reader* — the text inside cards and reports — is in Portuguese, because the source is Portuguese: labels, headings and number and date formats (`1.234,56`, `0,0905%`, `14/12/2026`) follow the forms Fundos.NET renders, quoted verbatim where a form names the line (`history/forms.py`). This is the standard, not an exception; it never extends to identifiers, filenames, logs or docs.
+
+The other place Portuguese appears is data we do not own: field and endpoint names in Fundos.NET responses are quoted verbatim when describing the wire format, and `CNPJ` keeps its regulatory name.
 
 The spec names things in Portuguese. Translate them; do not transliterate. This mapping is fixed so that different sessions do not invent competing vocabularies:
 
@@ -224,6 +246,6 @@ Wire-schema facts worth not re-deriving: `fundoOuClasse` is now overwhelmingly `
 
 ## Out of scope
 
-- Parsing document contents — that is Pipeline B.
+- Parsing document contents in Pipeline A — that is Pipeline B, which parses only the four structured XML filings.
 - Long-term preservation. This is a sliding N-day window, not an archive.
-- **B3 trading ticker resolution — a closed decision.** No native source exists in CVM or Fundos.NET data (verified across the FCA, the Open Data Portal monthly-report CSVs, and the structured monthly report XML, which carries only `CodigoISIN`). Do not introduce an external dependency for it.
+- **B3 trading ticker resolution beyond the distribution notice.** The FCA, the Open Data Portal CSVs and the monthly XML carry only the ISIN; the Rendimentos XML's `CodNegociacao` is the one native source (see Pipeline B). A fund that never paid a distribution keeps whatever ticker a person gave it. Do not introduce an external dependency for it.

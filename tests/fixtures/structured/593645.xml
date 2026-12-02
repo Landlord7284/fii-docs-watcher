@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<DadosEconomicoFinanceiros>
+	<DadosGerais>
+		<NomeFundo>KINEA RENDA IMOBILIÁRIA FII</NomeFundo>
+		<CNPJFundo>12005956000165</CNPJFundo>
+		<NomeAdministrador>INTRAG DTVM</NomeAdministrador>
+		<CNPJAdministrador>62418140000131</CNPJAdministrador>
+		<ResponsavelInformacao>WALTER HIROAKI WATANABE</ResponsavelInformacao>
+		<TelefoneContato>011 30726090</TelefoneContato>
+		<DataInformacao>2024-01-31</DataInformacao>
+		<Ano>2024</Ano>
+	</DadosGerais>
+	<InformeRendimentos>
+		<Provento>
+			<CodISIN>BRKNRICTF007</CodISIN>
+			<CodNegociacao>KNRI11</CodNegociacao>
+			<Rendimento>
+				<AtoSocietarioAprovacao/>
+				<DataBase>2024-01-31</DataBase>
+				<ValorProvento>1</ValorProvento>
+				<DataPagamento>2024-02-16</DataPagamento>
+				<PeriodoReferencia>JANEIRO 2024</PeriodoReferencia>
+				<RendimentoIsentoIR>Sim</RendimentoIsentoIR>
+			</Rendimento>
+		</Provento>
+	</InformeRendimentos>
+</DadosEconomicoFinanceiros>

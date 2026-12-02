@@ -421,3 +421,45 @@ class TestLiveSource:
         matches = [row for row in global_read.rows if row.identity == newest.identity]
         assert matches, "the per-entity row is missing from the global listing of its own day"
         assert fold_name(matches[0].fund_description) == fold_name(newest.fund_description)
+
+
+@pytest.mark.live
+class TestLiveStructuredFilings:
+    """Pipeline B's assumptions about the four structured filing types.
+
+    KNRI11 (fundosnet_id 21189) files all four; five months are enough to see a
+    distribution notice and a monthly report, and stay well inside one page.
+    """
+
+    KNRI = 21189
+
+    def _rows(self, client: FnetClient):
+        last = date.today()
+        return scan(client, first=last - timedelta(days=150), last=last,
+                    fundosnet_id=self.KNRI, page_length=MAX_PAGE_LENGTH).rows
+
+    def test_the_type_names_are_still_spelled_as_matched(self) -> None:
+        from fii_docs_watcher.history.kinds import FilingKind, kind_of
+
+        with FnetClient(LIVE_CONFIG) as client:
+            kinds = {kind_of(row.doc_type) for row in self._rows(client)}
+        # Matching is exact, so a respelling shows up here as a missing kind
+        # rather than as a history that quietly stopped growing.
+        assert {FilingKind.DISTRIBUTION, FilingKind.MONTHLY} <= kinds
+
+    def test_the_xml_root_is_unchanged(self) -> None:
+        from fii_docs_watcher.fnet import download
+        from fii_docs_watcher.history import parse
+        from fii_docs_watcher.history.kinds import FilingKind, kind_of
+
+        with FnetClient(LIVE_CONFIG) as client:
+            notice = next(
+                row for row in self._rows(client)
+                if kind_of(row.doc_type) is FilingKind.DISTRIBUTION
+            )
+            fetched = download.fetch(
+                client, document_id=notice.document_id, version=notice.version,
+                expect_structured=True,
+            )
+        root = parse.parse_tree(fetched.content)
+        assert root.find("InformeRendimentos") is not None

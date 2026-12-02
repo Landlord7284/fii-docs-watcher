@@ -5,12 +5,13 @@
 # No path, CNPJ or personal preference is ever compiled into the code.
 
 [paths]
-# Private robot state: funds.yaml, manifest.sqlite, watcher.lock, cvm-cache/.
+# Private robot state: funds.yaml, manifest.sqlite, history.sqlite, the locks,
+# cvm-cache/.
 # MUST live on a filesystem local to the process. SQLite over SMB/NFS has
 # unreliable locking and durability.
 data_root = "./var/data"
 
-# The shareable archive: date directories, _inbox/ and .tmp/.
+# The shareable archive: date directories, _inbox/, _reports/ and .tmp/.
 # This is the only root that should ever be exported over SMB.
 documents_root = "./var/documents"
 
@@ -103,6 +104,15 @@ formats = ["pdf"]
 
 # Remove orphaned .part files older than this during startup reconciliation.
 stale_part_hours = 6
+
+[history]
+# Structured filings (`history sync`): how many months of history to keep per
+# fund. A fund can override it with `history_months:` in funds.yaml. Widening
+# it backfills on the next sync; narrowing it never deletes what is stored.
+months = 24
+
+# How far back every sync rechecks for re-filings and withdrawn filings.
+revalidate_months = 6
 
 [files]
 # Creation modes for the shared archive.

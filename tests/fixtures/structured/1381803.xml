@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<DadosEconomicoFinanceiros xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<DadosGerais>
+		<NomeFundo>KINEA RENDA IMOBILIARIA FII RESPONSABILIDADE LIMITADA</NomeFundo>
+		<CNPJFundo>12005956000165</CNPJFundo>
+		<DataFuncionamento>2010-08-11</DataFuncionamento>
+		<PublicoAlvo>Investidores em Geral</PublicoAlvo>
+		<CodigoISIN>BRKNRICTF007</CodigoISIN>
+		<QtdCotasEmitidas>28204047</QtdCotasEmitidas>
+		<FundoExclusivo>false</FundoExclusivo>
+		<VinculoFamiliarCotistas>false</VinculoFamiliarCotistas>
+		<Autorregulacao>
+			<Classificacao>Tijolo</Classificacao>
+			<Subclassificacao>Renda</Subclassificacao>
+			<TipoGestao>Ativa</TipoGestao>
+			<SegmentoAtuacao>Multicategoria</SegmentoAtuacao>
+		</Autorregulacao>
+		<PrazoDuracao>Indeterminado</PrazoDuracao>
+		<DataPrazoDuracao xsi:nil="true"/>
+		<EncerramentoExercicio>30/06</EncerramentoExercicio>
+		<MercadoNegociacao>
+			<Bolsa>true</Bolsa>
+			<MBO>false</MBO>
+			<MB>false</MB>
+		</MercadoNegociacao>
+		<EntidadeAdministradora>
+			<BVMF>true</BVMF>
+			<CETIP>false</CETIP>
+		</EntidadeAdministradora>
+		<NomeAdministrador>INTRAG DISTRIBUIDORA DE TÍTULOS E VALORES MOBILIÁRIOS LTDA</NomeAdministrador>
+		<CNPJAdministrador>62418140000131</CNPJAdministrador>
+		<Logradouro>AV BRIGADEIRO FARIA LIMA</Logradouro>
+		<Numero>3400</Numero>
+		<Complemento>10º Andar</Complemento>
+		<Bairro>ITAIM BIBI</Bairro>
+		<Cidade>SÃO PAULO</Cidade>
+		<Estado>SP</Estado>
+		<CEP>04538132</CEP>
+		<Telefone1>55 (11) 30726012</Telefone1>
+		<Telefone2 xsi:nil="true"/>
+		<Telefone3 xsi:nil="true"/>
+		<Site>www.intrag.com.br</Site>
+		<Email>produtosestruturados@itau-unibanco.com.br</Email>
+		<Competencia>2026-10-01</Competencia>
+	</DadosGerais>
+	<InformeMensal>
+		<Cotistas data_informacao="2026-10-30" total="311413">
+			<PessoaFisica xsi:nil="true"/>
+			<PJNaoFinanceira xsi:nil="true"/>
+			<BancoComercial xsi:nil="true"/>
+			<CorretoraDistribuidora xsi:nil="true"/>
+			<OutrasPJFinanceiras xsi:nil="true"/>
+			<InvestidoresNaoResidentes xsi:nil="true"/>
+			<EntidadeAbertaPrevCompl xsi:nil="true"/>
+			<EntidadeFechadaPrevCompl xsi:nil="true"/>
+			<RegimeProprioPrev xsi:nil="true"/>
+			<SociedadeSeguradora xsi:nil="true"/>
+			<SociedadeCapArrendMercantil xsi:nil="true"/>
+			<FundosInvImobiliario xsi:nil="true"/>
+			<OutrosFundosInv xsi:nil="true"/>
+			<CotistasDistFundo xsi:nil="true"/>
+			<OutrosTiposCotistas xsi:nil="true"/>
+		</Cotistas>
+		<Resumo>
+			<Ativo>5044065551.18</Ativo>
+			<PatrimonioLiquido>4602278866.5</PatrimonioLiquido>
+			<NumCotasEmitidas>28204047</NumCotasEmitidas>
+			<ValorPatrCotas>163.177960471417</ValorPatrCotas>
+			<DespesasTxAdministracao>0.000905</DespesasTxAdministracao>
+			<DespesasAgCustodiante>0</DespesasAgCustodiante>
+			<RentEfetivaMensal total="0.003901">
+				<RentPatrimonialMes>-0.002821</RentPatrimonialMes>
+				<DividendYieldMes>0.006722</DividendYieldMes>
+			</RentEfetivaMensal>
+			<AmortizAcoesCotas>0</AmortizAcoesCotas>
+		</Resumo>
+		<InformacoesAtivo>
+			<TotalNecessidadesLiq total="86494493.4">
+				<Disponibilidades>1071516.63</Disponibilidades>
+				<TitulosPublicos>85422976.77</TitulosPublicos>
+				<TitulosPrivados xsi:nil="true"/>
+				<FundosRendaFixa xsi:nil="true"/>
+			</TotalNecessidadesLiq>
+			<TotalInvestido total="4661132862.57">
+				<DireitosBensImoveis total="4204385962.36">
+					<Terrenos xsi:nil="true"/>
+					<ImoveisRendaAcabados>4204385962.36</ImoveisRendaAcabados>
+					<ImoveisRendaConstrucao xsi:nil="true"/>
+					<ImoveisVendaAcabados xsi:nil="true"/>
+					<ImoveisVendaConstrucao xsi:nil="true"/>
+					<OutrosDireitosReais xsi:nil="true"/>
+				</DireitosBensImoveis>
+				<Acoes xsi:nil="true"/>
+				<Debentures xsi:nil="true"/>
+				<BonusSubscricao xsi:nil="true"/>
+				<CertificadosDepositoValMob xsi:nil="true"/>
+				<FIA xsi:nil="true"/>
+				<FIP xsi:nil="true"/>
+				<FII xsi:nil="true"/>
+				<FDIC xsi:nil="true"/>
+				<OutrasCotasFI xsi:nil="true"/>
+				<NotasPromissorias xsi:nil="true"/>
+				<NotasComerciais xsi:nil="true"/>
+				<AcoesSociedadesAtivFII>-645786.14</AcoesSociedadesAtivFII>
+				<CotasSociedadesAtivFII>78516250.26</CotasSociedadesAtivFII>
+				<CEPAC xsi:nil="true"/>
+				<CriCra>378876436.09</CriCra>
+				<LetrasHipotecarias xsi:nil="true"/>
+				<LciLca xsi:nil="true"/>
+				<LIG xsi:nil="true"/>
+				<OutrosValoresMobliarios xsi:nil="true"/>
+			</TotalInvestido>
+			<ValoresReceber total="296438195.21">
+				<Alugueis>28451065.22</Alugueis>
+				<VendaImoveis>266083025.09</VendaImoveis>
+				<OutrosValores>1904104.9</OutrosValores>
+			</ValoresReceber>
+		</InformacoesAtivo>
+		<InformacoesPassivo>
+			<RendimentosDistribuir>31032426.69</RendimentosDistribuir>
+			<TxAdministracaoPagar>4166074.21</TxAdministracaoPagar>
+			<TxPerformancePagar xsi:nil="true"/>
+			<ObrigacoesAquisicaoImov xsi:nil="true"/>
+			<AdiantamentoVendaImov xsi:nil="true"/>
+			<AdiantamentoAlugueis>29990751.39</AdiantamentoAlugueis>
+			<ObrigacoesSecRecebiveis>266671669.38</ObrigacoesSecRecebiveis>
+			<InstrumentosFinanceirosDeriv xsi:nil="true"/>
+			<ProvisoesContigencias xsi:nil="true"/>
+			<OutrosValoresPagar>109925763.01</OutrosValoresPagar>
+			<ProvisoesGarantias xsi:nil="true"/>
+			<TotalPassivo>441786684.68</TotalPassivo>
+			<TotalImoveisOnus xsi:nil="true"/>
+			<TotalGarantiasClasse xsi:nil="true"/>
+			<TotalGarantiasCotistas xsi:nil="true"/>
+		</InformacoesPassivo>
+	</InformeMensal>
+</DadosEconomicoFinanceiros>

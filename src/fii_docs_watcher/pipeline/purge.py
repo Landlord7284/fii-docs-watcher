@@ -30,7 +30,9 @@ from ..manifest.repo import ManifestDocument, ManifestRepo
 log = logging.getLogger(__name__)
 
 # Directories in the documents root that are ours and are not dated archives.
-PROTECTED_NAMES = frozenset({".tmp", "_inbox"})
+# Never dates, so purge would skip them anyway; named so that is a decision.
+# `_reports` holds Pipeline B's evolutionary reports, which are permanent.
+PROTECTED_NAMES = frozenset({".tmp", "_inbox", "_reports"})
 
 
 @dataclass

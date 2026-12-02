@@ -20,6 +20,7 @@ import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import __version__
 from .clock import retention_window, to_dir_name, today
@@ -42,6 +43,9 @@ from .scope.resolver import resolve_scope
 from .scope.yaml_store import FundsFile
 from .text import fold_name
 
+if TYPE_CHECKING:
+    from .history.job import HistoryReport
+
 log = logging.getLogger(__name__)
 
 MAIN_EPILOG = """\
@@ -56,6 +60,7 @@ Typical use:
   fii-docs-watcher ticker kinea          annotate it with a B3 ticker
   fii-docs-watcher rm kinea              stop following it
   fii-docs-watcher status                what is in the archive
+  fii-docs-watcher history sync          structured filings: history, cards, reports
 
 Configuration is discovered automatically, so --config is rarely needed:
   --config PATH, then $FII_WATCHER_CONFIG, then ./config.toml,
@@ -240,9 +245,9 @@ def build_parser() -> argparse.ArgumentParser:
         "set or clear the ticker on an already-registered fund",
         description=(
             "Attach a B3 ticker to a fund you already registered.\n\n"
-            "The ticker is your annotation: the robot never fills it in or validates it,\n"
-            "because no native source for it exists in CVM or Fundos.NET data. It is used\n"
-            "as the prefix of downloaded filenames.\n\n"
+            "The ticker is your annotation, used as the prefix of downloaded filenames.\n"
+            "Left empty, `history sync` fills it from the fund's own distribution notice;\n"
+            "one you set is never replaced.\n\n"
             "Existing files are never renamed -- a filename records the prefix that was true\n"
             "when it was downloaded. Only future downloads use the new one."
         ),
@@ -318,6 +323,56 @@ def build_parser() -> argparse.ArgumentParser:
             "be atomic), the manifest openable, and both sources reachable.\n\n"
             "Run this first on a new machine."
         ),
+    )
+
+    history_cmd = add_command(
+        "history",
+        "structured filings: permanent history, daily cards, evolutionary reports",
+        description=(
+            "Pipeline B. Keeps a permanent per-fund history of the four structured\n"
+            "filings -- Rendimentos e Amortizacoes, Informe Mensal, Trimestral and Anual\n"
+            "Estruturado -- read from their Fundos.NET XML.\n\n"
+            "`history sync` downloads what is new, newest first, and writes a readable PDF\n"
+            "card into the day folder for each new filing inside the retention window,\n"
+            "plus evolution reports under _reports/ (a PDF per fund, one CSV for all). Depth is\n"
+            "[history].months, or `history_months:` on a fund in funds.yaml.\n\n"
+            "Independent of `run`: its own database (history.sqlite, never purged) and its\n"
+            "own lock, so the two never wait on each other."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  fii-docs-watcher history sync\n"
+            "  fii-docs-watcher history sync --max-downloads 20   # spread a backfill\n"
+            "  fii-docs-watcher history report\n"
+            "  fii-docs-watcher history status\n"
+        ),
+    )
+    history_sub = history_cmd.add_subparsers(dest="history_command", required=True)
+    history_sync = history_sub.add_parser(
+        "sync",
+        help="download new filings, write cards and reports",
+        description=(
+            "Bring the history up to date. The first sync of a fund backfills its whole\n"
+            "depth; later ones rescan the last [history].revalidate_months, which also\n"
+            "catches re-filings and filings the source withdrew. Resumable: an interrupted\n"
+            "sync picks up where it stopped."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        parents=[common],
+    )
+    history_sync.add_argument(
+        "--max-downloads",
+        type=int,
+        metavar="N",
+        help="download at most N filings this time; the rest wait for the next sync",
+    )
+    history_sub.add_parser(
+        "report",
+        help="regenerate the evolution reports from what is stored",
+        parents=[common],
+    )
+    history_sub.add_parser(
+        "status", help="what the history holds, per fund and filing type", parents=[common]
     )
 
     return parser
@@ -1047,6 +1102,19 @@ def cmd_doctor(config: Config, _args: argparse.Namespace) -> int:
         print(f"manifest:        FAILED - {exc}", file=sys.stderr)
 
     try:
+        from .history import store as history_store
+
+        connection = history_store.connect(config.paths.history_file)
+        try:
+            stored = sum(row["live"] or 0 for row in history_store.HistoryRepo(connection).counts())
+        finally:
+            connection.close()
+        print(f"history:         ok ({stored} live filing(s), {config.history.months} months deep)")
+    except Exception as exc:
+        problems.append(f"history: {exc}")
+        print(f"history:         FAILED - {exc}", file=sys.stderr)
+
+    try:
         counts = []
         with FnetClient(config.source) as client:
             for fund_type in servable_fund_types():
@@ -1082,7 +1150,107 @@ def cmd_doctor(config: Config, _args: argparse.Namespace) -> int:
     return ExitCode.OK
 
 
+def cmd_history(config: Config, args: argparse.Namespace) -> int:
+    from .history import job
+
+    if args.history_command == "status":
+        return _history_status(config)
+    if args.history_command == "report":
+        report = job.execute_report(config)
+    else:
+        if args.max_downloads is not None and args.max_downloads < 1:
+            print("error: --max-downloads must be at least 1", file=sys.stderr)
+            return ExitCode.CONFIG
+        report = job.execute_sync(config, max_downloads=args.max_downloads)
+    _print_history_summary(report)
+    return report.exit_code
+
+
+def _history_status(config: Config) -> int:
+    from .history import kinds, store
+
+    path = config.paths.history_file
+    print(f"history:  {path}")
+    print(
+        f"depth:    {config.history.months} months by default; "
+        f"re-filings rechecked over {config.history.revalidate_months}"
+    )
+    if not path.exists():
+        print("\n(empty -- run `fii-docs-watcher history sync`)")
+        return ExitCode.OK
+
+    scopes = FundsFile.load(config.paths.funds_file).scopes()
+    connection = store.connect(path)
+    try:
+        repo = store.HistoryRepo(connection)
+        counts: dict[int, list] = {}
+        for row in repo.counts():
+            counts.setdefault(row["fundosnet_id"], []).append(row)
+        for scope in _display_order(scopes):
+            depth = scope.history_months or config.history.months
+            for entity in scope.entities:
+                state = repo.sync_state(entity.fundosnet_id)
+                print(f"\n{scope.label}  (fundosnet_id {entity.fundosnet_id}, {depth} months)")
+                if state:
+                    print(
+                        f"  covered from {state['oldest_date']}, "
+                        f"last synced {state['last_synced_at']}"
+                    )
+                rows = counts.get(entity.fundosnet_id, [])
+                if not rows:
+                    print("  (nothing stored yet)")
+                for row in rows:
+                    label = kinds.LABELS.get(kinds.FilingKind(row["kind"]), row["kind"])
+                    span = f"{row['first_reference'] or '?'} .. {row['last_reference'] or '?'}"
+                    extras = ""
+                    if row["pending"]:
+                        extras += f"  pending={row['pending']}"
+                    if row["retired"]:
+                        extras += f"  retired={row['retired']}"
+                    print(f"  {label:<36} {row['live']:>4}  {span}{extras}")
+    finally:
+        connection.close()
+    return ExitCode.OK
+
+
 # ---------------------------------------------------------------------- output
+
+
+def _print_history_summary(report: HistoryReport) -> None:
+    print()
+    s = report.sync
+    if s:
+        print(
+            f"entities          {s.entities} listed, {s.entities_failed} failed"
+            + (f", {len(s.unresolved_scopes)} fund(s) unresolved" if s.unresolved_scopes else "")
+        )
+        print(f"filings           seen={s.listed} new={s.new} retired={s.retired}")
+        print(
+            f"downloads         ok={s.downloaded} failed={s.download_failed} "
+            f"still_pending={s.pending}" + ("  (capped by --max-downloads)" if s.capped else "")
+        )
+        if s.reparsed:
+            print(f"reparsed          {s.reparsed}")
+        print(f"cards             written={report.cards_written} removed={report.cards_removed}")
+    if report.tickers:
+        for line in report.tickers.filled:
+            print(f"ticker learned    {line}")
+    if report.reports:
+        print(
+            f"reports           {len(report.reports.written)} file(s)"
+            + (f", {len(report.reports.skipped)} fund(s) without history"
+               if report.reports.skipped else "")
+        )
+    if s and s.interrupted:
+        print("\ninterrupted by a shutdown signal; the next sync resumes where this one stopped")
+    warnings = (s.warnings if s else []) + (report.tickers.conflicts if report.tickers else [])
+    for warning in warnings:
+        print(f"\nWARNING  {warning}", file=sys.stderr)
+    for error in (s.errors if s else []) + report.errors:
+        print(f"\nERROR    {error}", file=sys.stderr)
+    print()
+
+
 
 
 def _window_lines(config: Config) -> list[str]:
@@ -1186,6 +1354,7 @@ _COMMANDS = {
     "audit": cmd_audit,
     "status": cmd_status,
     "doctor": cmd_doctor,
+    "history": cmd_history,
 }
 
 

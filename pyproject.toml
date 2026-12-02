@@ -15,6 +15,9 @@ dependencies = [
     # database and falls back to this wheel, which makes the package work on a
     # minimal Linux image that ships none.
     "tzdata>=2024.1",
+    # Pipeline B's per-filing cards. Pure Python, so the slim image needs no
+    # system fonts or rendering libraries.
+    "fpdf2>=2.7",
 ]
 
 [project.scripts]
@@ -29,7 +32,7 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
-# `manifest/db.py` reads schema.sql at runtime, so it has to be in the wheel.
+# `manifest/db.py` and `history/store.py` read their schema.sql at runtime, so it has to be in the wheel.
 # Current setuptools includes it anyway, since include-package-data defaults to
 # true for a pyproject-configured project -- this states the requirement rather
 # than relying on that default, because the failure it would cause is a

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<DadosEconomicoFinanceiros>
+	<DadosGerais>
+		<NomeFundo>KINEA RENDA IMOBILIARIA FII</NomeFundo>
+		<CNPJFundo>12005956000165</CNPJFundo>
+		<NomeAdministrador>INTRAG DTVM</NomeAdministrador>
+		<CNPJAdministrador>62418140000131</CNPJAdministrador>
+		<ResponsavelInformacao>RENATO CHAPCHAP</ResponsavelInformacao>
+		<TelefoneContato>11 30726087</TelefoneContato>
+		<DataInformacao>2026-11-30</DataInformacao>
+		<Ano>2026</Ano>
+	</DadosGerais>
+	<InformeRendimentos>
+		<Provento>
+			<CodISIN>BRKNRICTF007</CodISIN>
+			<CodNegociacao>KNRI11</CodNegociacao>
+			<Rendimento>
+				<AtoSocietarioAprovacao/>
+				<DataBase>2026-11-30</DataBase>
+				<ValorProvento>1.1</ValorProvento>
+				<DataPagamento>2026-12-14</DataPagamento>
+				<PeriodoReferencia>NOVEMBRO 2026</PeriodoReferencia>
+				<RendimentoIsentoIR>Sim</RendimentoIsentoIR>
+			</Rendimento>
+		</Provento>
+	</InformeRendimentos>
+</DadosEconomicoFinanceiros>

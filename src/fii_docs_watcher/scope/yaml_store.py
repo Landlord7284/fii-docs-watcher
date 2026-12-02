@@ -53,8 +53,12 @@ _TEMPLATE = """\
 #   scopes:
 #     - cnpj: "08.431.747/0001-06"
 #
-# Yours to edit:   cnpj, scope, ticker
+# Yours to edit:   cnpj, scope, ticker, history_months
 # The robot's:     everything else. It is a cache and gets overwritten.
+#
+# history_months is how much structured-filing history (distributions and the
+# monthly, quarterly and annual reports) to keep for that fund. Leave it out to
+# use [history].months from the config.
 #
 # Editing by hand accepts a CNPJ only. The CLI (`fii-docs-watcher add`) also
 # accepts a partial name, because it can ask you which fund you meant; this file
@@ -246,6 +250,19 @@ class FundsFile:
             changed = True
         return changed
 
+    def fill_ticker(self, scope: Scope, ticker: str) -> bool:
+        """Write a ticker the robot learned, but only into an empty slot.
+
+        The ticker is the user's field. The one source the robot has -- the
+        `CodNegociacao` of a distribution notice -- may fill it when it is
+        absent, and never replaces what a person wrote. True if it was written.
+        """
+        entry = self._entry_for(scope)
+        if entry is None or _opt_str(entry.get("ticker")):
+            return False
+        entry["ticker"] = Quoted(ticker)
+        return True
+
     def update_scope(self, scope: Scope) -> None:
         """Write a scope's resolved fields back, leaving the user's fields alone."""
         entry = self._entry_for(scope)
@@ -362,6 +379,7 @@ def _scope_from_entry(entry: dict) -> Scope:
         cnpj=str(entry.get("cnpj")),
         mode=mode,
         ticker=_opt_str(entry.get("ticker")),
+        history_months=_opt_months(entry.get("history_months"), cnpj=str(entry.get("cnpj"))),
         legal_name=_opt_str(entry.get("legal_name")),
         cvm_code=_opt_str(entry.get("cvm_code")),
         cvm_status=_opt_str(entry.get("cvm_status")),
@@ -376,6 +394,27 @@ def _opt_str(value: object) -> str | None:
         return None
     text = str(value).strip()
     return text or None
+
+
+def _opt_months(value: object, *, cnpj: str) -> int | None:
+    """Read a scope's `history_months`, ignoring (loudly) anything unusable.
+
+    Hand-written, so it can be anything. A bad value falls back to the
+    configured default rather than dropping the fund from the history.
+    """
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    try:
+        months = int(value)
+    except (TypeError, ValueError):
+        months = 0
+    if months < 1 or isinstance(value, bool):
+        log.warning(
+            "ignoring an unusable history_months; using the configured default",
+            extra={"value": repr(value), "cnpj": cnpj},
+        )
+        return None
+    return months
 
 
 def _opt_int(value: object, *, default: int) -> int:
@@ -420,9 +459,9 @@ def _apply_scope(entry: CommentedMap, scope: Scope) -> None:
     """Write the robot-owned fields into an existing entry, in a stable order.
 
     `cnpj` and `ticker` are left exactly as the user wrote them: the reference
-    CNPJ's formatting is theirs, and the ticker is an annotation the robot never
-    fills in or validates -- there is no native source for a B3 ticker in either
-    CVM or Fundos.NET data.
+    CNPJ's formatting is theirs, and the ticker is the user's annotation. The
+    one place the robot writes a ticker is `fill_ticker`, which only ever fills
+    an empty one from the fund's own distribution notices (`history.tickers`).
     """
     entry["scope"] = scope.mode.value
     if scope.legal_name:

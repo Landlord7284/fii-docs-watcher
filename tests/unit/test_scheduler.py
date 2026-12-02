@@ -382,3 +382,27 @@ class TestTheDeploymentThatPredatesTheProfiles:
         clean_environment.setenv("RUN_ON_START", "hourly")
         with pytest.raises(scheduler.ScheduleError, match="sweep, monitor or none"):
             scheduler._run_on_start()
+
+
+class TestHistoryFollowsTheSweep:
+    """Pipeline B runs after each sweep firing, serially, when enabled."""
+
+    def _spawned(self, monkeypatch, *, history: bool, profile: str) -> list[tuple[str, ...]]:
+        calls: list[tuple[str, ...]] = []
+        runner = scheduler.Runner(history=history)
+        monkeypatch.setattr(
+            runner, "_spawn", lambda label, arguments: calls.append(arguments) or 0
+        )
+        runner.run_once(profile)
+        return calls
+
+    def test_a_sweep_is_followed_by_history_sync(self, monkeypatch) -> None:
+        calls = self._spawned(monkeypatch, history=True, profile="sweep")
+        assert calls == [("run",), ("history", "sync")]
+
+    def test_the_monitor_is_not(self, monkeypatch) -> None:
+        calls = self._spawned(monkeypatch, history=True, profile="monitor")
+        assert calls == [("run", "--monitor")]
+
+    def test_disabled_history_runs_nothing_extra(self, monkeypatch) -> None:
+        assert self._spawned(monkeypatch, history=False, profile="sweep") == [("run",)]

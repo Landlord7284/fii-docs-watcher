@@ -1,0 +1,492 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<DadosEconomicoFinanceiros xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<DadosGerais>
+		<NomeFundo>KINEA RENDA IMOBILIARIA FII</NomeFundo>
+		<CNPJFundo>12005956000165</CNPJFundo>
+		<DataFuncionamento>2010-08-11</DataFuncionamento>
+		<PublicoAlvo>Investidores em Geral</PublicoAlvo>
+		<CodigoISIN>BRKNRICTF007</CodigoISIN>
+		<QtdCotasEmitidas>28244415</QtdCotasEmitidas>
+		<FundoExclusivo>false</FundoExclusivo>
+		<VinculoFamiliarCotistas>false</VinculoFamiliarCotistas>
+		<Autorregulacao>
+			<Mandato>Renda</Mandato>
+			<SegmentoAtuacao>Híbrido</SegmentoAtuacao>
+			<TipoGestao>Ativa</TipoGestao>
+		</Autorregulacao>
+		<PrazoDuracao>Indeterminado</PrazoDuracao>
+		<DataPrazoDuracao xsi:nil="true"/>
+		<EncerramentoExercicio>30/06</EncerramentoExercicio>
+		<MercadoNegociacao>
+			<Bolsa>true</Bolsa>
+			<MBO>false</MBO>
+			<MB>false</MB>
+		</MercadoNegociacao>
+		<EntidadeAdministradora>
+			<BVMF>true</BVMF>
+			<CETIP>false</CETIP>
+		</EntidadeAdministradora>
+		<NomeAdministrador>INTRAG DISTR DE TITULOS E VALORES MOBILIARIOS LTDA</NomeAdministrador>
+		<CNPJAdministrador>62418140000131</CNPJAdministrador>
+		<Logradouro>AV BRIGADEIRO FARIA LIMA</Logradouro>
+		<Numero>3400</Numero>
+		<Complemento>10º andar</Complemento>
+		<Bairro>ITAIM BIBI</Bairro>
+		<Cidade>SÃO PAULO</Cidade>
+		<Estado>SP</Estado>
+		<CEP>04538-132</CEP>
+		<Telefone1>55-(11)30726012</Telefone1>
+		<Telefone2 xsi:nil="true"/>
+		<Telefone3 xsi:nil="true"/>
+		<Site>www.intrag.com.br</Site>
+		<Email>produtosestruturados@itau-unibanco.com.br</Email>
+		<Competencia>2024-06-01</Competencia>
+	</DadosGerais>
+	<InformeAnual>
+		<PrestadoresServicos>
+			<Gestor>
+				<Nome>KINEA INVESTIMENTOS LTDA</Nome>
+				<CNPJ>8604187000144</CNPJ>
+				<Endereco>Rua Minas de Prata 30, Vila Olímpia  São Paulo / SP  CEP 04552080</Endereco>
+				<telefone>(11) 3073 8700</telefone>
+			</Gestor>
+			<Custodiante>
+				<Nome>ITAÚ UNIBANCO S.A.</Nome>
+				<CNPJ>60701190000104</CNPJ>
+				<Endereco>Praça Alfredo Egydio de Souza Aranha, 100, São Paulo/SP CEP 04344902</Endereco>
+				<telefone>(11) 3072 6266</telefone>
+			</Custodiante>
+			<AuditorIndependente>
+				<Nome>ERNST &amp; YOUNG AUDITORES INDEPENDENTES</Nome>
+				<CNPJ>61366936000125</CNPJ>
+				<Endereco>Av. Presidente Juscelino Kubitschek, 1909, S Paulo/SP cep 04543011</Endereco>
+				<telefone>(11) 2573 3000</telefone>
+			</AuditorIndependente>
+			<FormadorMercado>
+				<Nome xsi:nil="true"/>
+				<CNPJ xsi:nil="true"/>
+				<Endereco xsi:nil="true"/>
+				<telefone xsi:nil="true"/>
+			</FormadorMercado>
+			<DistribuidorCotas>
+				<Nome xsi:nil="true"/>
+				<CNPJ xsi:nil="true"/>
+				<Endereco xsi:nil="true"/>
+				<telefone xsi:nil="true"/>
+			</DistribuidorCotas>
+			<ConsultorEspecializado>
+				<Nome xsi:nil="true"/>
+				<CNPJ xsi:nil="true"/>
+				<Endereco xsi:nil="true"/>
+				<telefone xsi:nil="true"/>
+			</ConsultorEspecializado>
+			<EmpEspecializadaAdmLocacoes>
+				<Nome xsi:nil="true"/>
+				<CNPJ xsi:nil="true"/>
+				<Endereco xsi:nil="true"/>
+				<telefone xsi:nil="true"/>
+			</EmpEspecializadaAdmLocacoes>
+			<OutrosPrestadores>
+			</OutrosPrestadores>
+		</PrestadoresServicos>
+		<InvestimentosFII>
+			<NegociosRealizadosPeriodo>
+				<RelacaoAtivosAdquiridos>
+					<Ativo>
+						<Nome>IRA- Ed. Athenas</Nome>
+						<Objetivos>Receita de Aluguel mensal auferida pelo imóvel</Objetivos>
+						<MontantesInvestidos>1773788</MontantesInvestidos>
+						<OrigemRecursos>Capital</OrigemRecursos>
+					</Ativo>
+					<Ativo>
+						<Nome>CRI 21E0669785</Nome>
+						<Objetivos>Alocação do Caixa do Fundo</Objetivos>
+						<MontantesInvestidos>71442839.9199222</MontantesInvestidos>
+						<OrigemRecursos>Capital</OrigemRecursos>
+					</Ativo>
+					<Ativo>
+						<Nome>RT 105 EMPREENDIMENTOS E PARTI</Nome>
+						<Objetivos>SPE Investida do Fundo</Objetivos>
+						<MontantesInvestidos>10000000</MontantesInvestidos>
+						<OrigemRecursos>Capital</OrigemRecursos>
+					</Ativo>
+					<Ativo>
+						<Nome>ITAQUAQ INVEST IMOB E PAR SA</Nome>
+						<Objetivos>SPE Investida do Fundo</Objetivos>
+						<MontantesInvestidos>25000</MontantesInvestidos>
+						<OrigemRecursos>Capital</OrigemRecursos>
+					</Ativo>
+					<Ativo>
+						<Nome>LCI POS LIQ ANTECIPA - CDI D 95</Nome>
+						<Objetivos>Alocação do Caixa do Fundo</Objetivos>
+						<MontantesInvestidos>107916087.77</MontantesInvestidos>
+						<OrigemRecursos>Capital</OrigemRecursos>
+					</Ativo>
+				</RelacaoAtivosAdquiridos>
+			</NegociosRealizadosPeriodo>
+		</InvestimentosFII>
+		<ProgramaInvestimentos>Visando a captação de recursos, estamos em processo de prospecção de novos ativos imobiliários para o portifólio. A gestão do Fundo possui a estratégia de constantemente investir nos ativos imobiliários que já possui em sua carteira, de forma a mantê-los sempre atualizados e competitivos em relação aos principais concorrentes ao longo do tempo. </ProgramaInvestimentos>
+		<AnaliseAdministrador>
+			<ResultadoFundo>Os resultados apresentados pelo Fundo estão em linha com a nossa expectativa levando em conta a conjuntura econômica nacional bem como o momento do setor imobiliário.</ResultadoFundo>
+			<ConjunturaEconomica>O mercado de escritórios em São Paulo vem apresentando a absorção líquida positiva desde o início da retomada de mercado no final do ano de 2021 e teve um pico de absorção líquida positiva no 4º trimestre de 2023 com 123.956m², que associado a uma entrega de novos espaços mais contida, refletiu na queda gradual da taxa de vacância que encerrou o 2º trimestre de 2024 em 20,54%, a mais baixa desde 2021. As regiões mais bem localizadas, como Itaim, Pinheiros e Vila Olímpia, apresentam níveis de vacância mais baixos, onde já é possível observar um aumento nos valores pedidos de locação, com preços já muito acima da média da cidade, consequência da demanda diante da baixa vacância. Em Belo Horizonte, o mercado permanece estável, encerrando o 2º trimestre 2024 com vacância de 12,66% e R$ 42,03/m² de média de valores pedidos. No Rio de Janeiro, a taxa de vacância teve uma pequena redução para 31,16%, e a Zona Sul permanece com a vacância mais baixa da cidade com 5,45%. Botafogo continua com vacância alta (26,84%), mas com redução progressiva nos últimos 5 trimestres consecutivos, e abaixo da média da cidade. O preço pedido médio apresentou uma leve queda para R$ 71/m².
+O setor logístico continua em expansão após o fim da pandemia, impulsionado principalmente pelo dinamismo das regiões metropolitanas de São Paulo e Campinas. Essas áreas atualmente reúnem o maior volume de estoques em condomínios logísticos e apresentam uma demanda crescente por espaços adequados para suprir as necessidades do vigoroso mercado consumidor da capital paulista. O início de 2024 foi marcado por perspectivas otimistas, antecipando um desempenho que deverá ser igual ou até superar os resultados alcançados em 2023. O segmento logístico classe A+ conclui o segundo trimestre de 2024 com um estoque total de 14,5 milhões de m² no estado de São Paulo. Os principais segmentos responsáveis por esses resultados mesmo com uma desaceleração das vendas pelo comércio eletrônico após recordes alcançados ao longo da pandemia, muito pelo crescimento e um aumento da demanda do setor de logística terceirizada (3PL). A taxa de vacância segue em queda tendo atingido 10,43% no 2T2024, que se mantem o menor patamar já alcançando na série histórica. A melhora do mercado que vem ao longo dos anos, fez com que os preços pedidos de locação apresentassem um incremento passando de R$26,26/m² ao final de 2023 para R$26,46/m² no 2T24.</ConjunturaEconomica>
+			<PerspectivaPeriodoSeguinte>Para o próximo período, nossa expectativa é de manutenção dos inquilinos atuais, diminuição dos níveis de vacância do Fundo, conforme perspectiva econômica apresentada acima bem como a constante manutenção e atualização física dos imóveis que compõem a carteira do Fundo de modo a mantê-los competitivos em relação à concorrência.</PerspectivaPeriodoSeguinte>
+		</AnaliseAdministrador>
+		<ValorContabilAtivos>
+			<Ativo>
+				<Nome>CD CABREUVA</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>707194617.95</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0442921115623154</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IMÓVEL ROCHAVERÁ</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>210000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0137581462708183</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA DIOGO MOREIRA</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>335000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0297274317635747</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Botafogo T. C.</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>97000000</Valor>
+				<PercentValorizacaoDesvalorizacao>-0.0587093643862203</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Boulevard ToweR</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>240000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0351520379555748</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Buenos Aires</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>34500000</Valor>
+				<PercentValorizacaoDesvalorizacao>-0.0521978021978022</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- CD POUSO ALEGRE</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>320000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0550609957138146</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- CD SANTA CRUZ</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>190000000</Valor>
+				<PercentValorizacaoDesvalorizacao>-0.0514228657014478</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- E. Madison</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>126000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0353327855382086</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Ed. Athenas</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>95000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0353320691383858</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Ed.Bela Paulist</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>101000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.000495294700346705</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Global Jundiaí</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>128000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.00986193293885607</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Joaq. Floriano</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>68000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.141897565071369</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Jundiaí I. Park</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>237000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0538016896398399</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Lagoa Corporate</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>250000000</Valor>
+				<PercentValorizacaoDesvalorizacao>-0.00279218189070607</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Mogi das Cruzes</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>260000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0530579181855002</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA- Sumaré PIB</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>19200000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0607734806629834</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA-COND SÃO LUIZ IV</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>185000000</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0352546166759933</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>IRA - CD Itaquaquece</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>132727264.58</Valor>
+				<PercentValorizacaoDesvalorizacao>0.0256950680947658</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>CRI 19H0331237</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>122291319.993</Valor>
+				<PercentValorizacaoDesvalorizacao>0.016708237868498</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>CRI 21E0669785</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>197055784.310451</Valor>
+				<PercentValorizacaoDesvalorizacao>-0.0663438772874798</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>ITAQUAQ INVEST IMOB E PAR SA</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>272735.42</Valor>
+				<PercentValorizacaoDesvalorizacao>0</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>N.L.P.S.P.E. EMPREENDIMENTOS E</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>-2194617.65</Valor>
+				<PercentValorizacaoDesvalorizacao>0</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+			<Ativo>
+				<Nome>RT 105 EMPREENDIMENTOS E PARTI</Nome>
+				<ValorJusto>SIM</ValorJusto>
+				<Valor>39009881.31</Valor>
+				<PercentValorizacaoDesvalorizacao>-0.0142821693194227</PercentValorizacaoDesvalorizacao>
+			</Ativo>
+		</ValorContabilAtivos>
+		<CriteriosAvaliacao>Laudista: Colliers International Brasil.
+Data do Laudo: 05/2024
+Os estudos foram realizados por duas metodologias: o valor de locação foi estimado através da comparação direta com imóveis semelhantes e inseridos na mesma região socioeconômica, já o valor de venda foi estimado pelo Método da Renda, onde o imóvel foi considerado como um gerador de renda por um período de dez anos em um fluxo de caixa descontado.
+Foram consideradas na avaliação as práticas e padrões profissionais aplicáveis de acordo com a Norma Brasileira de Avaliações NBR 14.653 da ABNT – Associação Brasileira e Normas Técnicas, em todas as suas partes, além dos padrões de conduta e ética profissionais estabelecidos no Red Book em sua edição 2014 editada pelo Royal Institute of Chartered Surveyors (“RICS”) e nas normas do International Valuation Standards Council (“IVSC”), nos seus pronunciamentos 101 – Scope of Work, 102 – Implementation e 103 – Reporting.
+A base de valor adotada foi a do Valor de Mercado, definido pelo Red Book como o valor estimado pelo qual um ativo ou passivo devem ser negociados na data da avaliação entre um comprador e um vendedor dispostos, em uma transação normal de mercado, depois de um tempo de marketing adequado e em que as partes atuaram de forma esclarecida, com prudência e sem compulsão.
+A aferição de valor dos títulos e valores mobiliários integrantes da carteira do FUNDO é de responsabilidade do Custodiante, cabendo-lhe calcular os valores dos ativos a partir dos seus critérios, metodologia e fontes de informação, de acordo com o previsto na Instrução CVM nº 516/11.  No caso de aplicações em Sociedades Investidas ou em Empreendimentos Imobiliários, o apreçamento contábil é feito pelo seu valor atual somado aos rendimento recebidos sobre seu custo de aquisição.</CriteriosAvaliacao>
+		<ProcessosJudiciais>
+		</ProcessosJudiciais>
+		<ProcessosJudiciaisSemelhantes>
+		</ProcessosJudiciaisSemelhantes>
+		<AnaliseImpactos xsi:nil="true"/>
+		<AssembleiaGeral>
+			<EnderecoFisicoDocsAssembleias>Av. Brigadeiro Faria Lima, nº 3.500 - São Paulo/SP - CEP. 04538-132</EnderecoFisicoDocsAssembleias>
+			<EnderecoEletronicoDocsAssembleias>www.intrag.com.br</EnderecoEletronicoDocsAssembleias>
+			<MeiosComunicacao>Conforme descrito no item 18 do regulamento, considera-se o correio eletrônico como forma de correspondência válida entre o Administrador e o Cotista, inclusive para convocação de Assembléias Gerais e procedimento de consulta formal, desde que o Cotista manifeste expressamente interesse na sua utilização.</MeiosComunicacao>
+			<RegrasProcParticipacaoCotistas>A assembleia geral de Cotistas instalar-se-á com qualquer número de Cotistas e as deliberações serão tomadas por maioria simples das Cotas presentes à assembleia geral de Cotistas ou, caso aplicável, pela maioria simples das respostas à consulta formal realizada na forma do item 10.4 abaixo, cabendo para cada Cota um voto, exceto com relação às matérias previstas no item 15.2 do regulamento, alíneas (b), (c), (d), (f), (g), (i), (k) e (l), que dependem da aprovação de Cotistas que representem, no mínimo, a maioria de votos dos Cotistas presentes e que representem: (i) 25% (vinte e cinco por cento), no mínimo, das Cotas emitidas, se o Fundo tiver mais de 100 (cem) Cotistas, ou (ii) metade, no mínimo, das Cotas emitidas, se o Fundo tiver menos de 100 (cem) Cotistas. Os percentuais de que trata o item acima deverão ser determinados com base no número de Cotistas do Fundo indicados no registro de Cotistas na data de convocação da assembleia, cabendo ao Administrador informar no edital de convocação qual será o percentual aplicável nas assembleias que tratem das matérias sujeitas à deliberação por quórum qualificado. Somente podem votar na assembleia geral de Cotistas os Cotistas inscritos no registro de Cotistas na data da convocação da assembleia geral de Cotistas, seus representantes legais ou procuradores constituídos há menos de 1 (um) ano. A critério do Administrador, que definirá os procedimentos a serem seguidos, as deliberações da assembleia geral de Cotistas poderão ser tomadas por meio de consulta formal, sem reunião de Cotistas, em que (i) os Cotistas manifestarão seus votos por correspondência, correio eletrônico ou telegrama; e (ii) as decisões serão tomadas com base na maioria dos votos recebidos, observados os quoruns previstos no item acima, e desde que sejam observadas as formalidades previstas neste Regulamento e na regulamentação aplicável. Os Cotistas poderão enviar seu voto por correspondência e/ou por correio eletrônico, desde que a convocação indique essa possibilidade e estabeleça os critérios para essa forma de voto, que não exclui a realização da reunião de Cotistas, no local e horário estabelecidos, cujas deliberações serão tomadas pelos votos dos presentes e dos recebidos por correspondência.</RegrasProcParticipacaoCotistas>
+			<PraticasAssembleiaMeioEletronico>Coforme regulamento do Fundo, a critério do Administrador, os Cotistas poderão enviar seu voto por correspondência e/ou por correio eletrônico, desde que a convocação indique essa possibilidade e estabeleça os critérios para essa forma de voto, que não exclui a realização da reunião de Cotistas, no local e horário estabelecidos, cujas deliberações serão tomadas pelos votos dos presentes e dos recebidos por correspondência.</PraticasAssembleiaMeioEletronico>
+		</AssembleiaGeral>
+		<RemuneracaoAdministrador>
+			<PoliticaRemuneracao>Até 25/04/2024, o Administrador recebia a remuneração (“Taxa de Administração”), fixa e anual, de (i) 1,25% ao ano do patrimônio liquido do Fundo enquanto o Fundo não possuir valor de mercado atribuído pela negociação de suas cotas na BM&amp;FBovespa; ou (ii) 1,25% ao ano sobre o valor de mercado da somatória das Cotas do Fundo a partir do momento em que as Cotas do Fundo possuírem valor de mercado atribuído pela negociação de suas Cotas na BM&amp;FBovespa, observado que será devido o valor mínimo mensal equivalente a R$ 125.000,00 (cento e vinte e cinco mil reais). A partir de 26/04/2024,  o Administrador receberá a remuneração (“Taxa de Administração”), fixa e anual, de (i) 1,17% ao ano do patrimônio liquido do Fundo enquanto o Fundo não possuir valor de mercado atribuído pela negociação de suas cotas na BM&amp;FBovespa; ou (ii) 1,17% ao ano sobre o valor de mercado da somatória das Cotas do Fundo a partir do momento em que as Cotas do Fundo possuírem valor de mercado atribuído pela negociação de suas Cotas na BM&amp;FBovespa, observado que será devido o valor mínimo mensal equivalente a R$ 125.000,00 (cento e vinte e cinco mil reais).
+A Taxa de Administração compreende as remunerações devidas ao Administrador e ao Gestor do Fundo, sendo calculada apropriada e paga nos dias úteis, mediante a divisão da taxa anual por 252 dias. A Taxa de Administração será provisionada diariamente e paga mensalmente ao Administrador, por período vencido, até o 5º dia útil do mês subsequente ao dos serviços prestados. Considera-se patrimônio a soma algébrica do disponível com o valor da carteira, mais os valores a receber, menos as exigibilidades. Tendo em vista que o Fundo admite a aplicação em cotas de fundos de investimento e de fundos de investimento em cotas de fundos de investimento que também cobram taxa de administração, a Taxa de Administração prevista no item 7 contemplará quaisquer taxas de administração cobradas na realização de tais investimentos pelo Fundo.
+ </PoliticaRemuneracao>
+			<ValorPagoAno>48839304.02</ValorPagoAno>
+			<PercentPatrimonioContabil>0.0121580338172746</PercentPatrimonioContabil>
+			<PercentPatrimonioValorMercado>0.0123</PercentPatrimonioValorMercado>
+		</RemuneracaoAdministrador>
+		<Governanca>
+			<RepresentantesCotistas>
+				<Representante1>
+					<Nome/>
+					<Idade/>
+					<CPF/>
+					<Email/>
+					<Profissao/>
+					<FormacaoAcademica/>
+					<FormaRemuneracao/>
+					<ValorPagoAno xsi:nil="true"/>
+					<PercentPatrimonioContabil xsi:nil="true"/>
+					<PercentPatrimonioValorMercado xsi:nil="true"/>
+					<QtdCotasDetidasFII xsi:nil="true"/>
+					<QtdCotasFIICompradas xsi:nil="true"/>
+					<QtdCotasFIIVendidas xsi:nil="true"/>
+					<DataEleicaoAssembleia xsi:nil="true"/>
+					<TerminoMandato xsi:nil="true"/>
+					<ExperienciasProfUltimosCincoAnos>
+					</ExperienciasProfUltimosCincoAnos>
+					<FundosExercaFuncaoRepresentante>
+					</FundosExercaFuncaoRepresentante>
+					<Eventos>
+						<CondenacaoCriminal xsi:nil="true"/>
+						<CondenacaoProcAdminCVM xsi:nil="true"/>
+					</Eventos>
+				</Representante1>
+				<Representante2>
+					<Nome/>
+					<Idade/>
+					<CPF/>
+					<Email/>
+					<Profissao/>
+					<FormacaoAcademica/>
+					<FormaRemuneracao/>
+					<ValorPagoAno xsi:nil="true"/>
+					<PercentPatrimonioContabil xsi:nil="true"/>
+					<PercentPatrimonioValorMercado xsi:nil="true"/>
+					<QtdCotasDetidasFII xsi:nil="true"/>
+					<QtdCotasFIICompradas xsi:nil="true"/>
+					<QtdCotasFIIVendidas xsi:nil="true"/>
+					<DataEleicaoAssembleia xsi:nil="true"/>
+					<TerminoMandato xsi:nil="true"/>
+					<ExperienciasProfUltimosCincoAnos>
+					</ExperienciasProfUltimosCincoAnos>
+					<FundosExercaFuncaoRepresentante>
+					</FundosExercaFuncaoRepresentante>
+					<Eventos>
+						<CondenacaoCriminal/>
+						<CondenacaoProcAdminCVM/>
+					</Eventos>
+				</Representante2>
+				<Representante3>
+					<Nome/>
+					<Idade/>
+					<CPF/>
+					<Email/>
+					<Profissao/>
+					<FormacaoAcademica/>
+					<FormaRemuneracao/>
+					<ValorPagoAno xsi:nil="true"/>
+					<PercentPatrimonioContabil xsi:nil="true"/>
+					<PercentPatrimonioValorMercado xsi:nil="true"/>
+					<QtdCotasDetidasFII xsi:nil="true"/>
+					<QtdCotasFIICompradas xsi:nil="true"/>
+					<QtdCotasFIIVendidas xsi:nil="true"/>
+					<DataEleicaoAssembleia xsi:nil="true"/>
+					<TerminoMandato xsi:nil="true"/>
+					<ExperienciasProfUltimosCincoAnos>
+					</ExperienciasProfUltimosCincoAnos>
+					<FundosExercaFuncaoRepresentante>
+					</FundosExercaFuncaoRepresentante>
+					<Eventos>
+						<CondenacaoCriminal/>
+						<CondenacaoProcAdminCVM/>
+					</Eventos>
+				</Representante3>
+				<Representante4>
+					<Nome/>
+					<Idade/>
+					<CPF/>
+					<Email/>
+					<Profissao/>
+					<FormacaoAcademica/>
+					<FormaRemuneracao/>
+					<ValorPagoAno xsi:nil="true"/>
+					<PercentPatrimonioContabil xsi:nil="true"/>
+					<PercentPatrimonioValorMercado xsi:nil="true"/>
+					<QtdCotasDetidasFII xsi:nil="true"/>
+					<QtdCotasFIICompradas xsi:nil="true"/>
+					<QtdCotasFIIVendidas xsi:nil="true"/>
+					<DataEleicaoAssembleia xsi:nil="true"/>
+					<TerminoMandato xsi:nil="true"/>
+					<ExperienciasProfUltimosCincoAnos>
+					</ExperienciasProfUltimosCincoAnos>
+					<FundosExercaFuncaoRepresentante>
+					</FundosExercaFuncaoRepresentante>
+					<Eventos>
+						<CondenacaoCriminal/>
+						<CondenacaoProcAdminCVM/>
+					</Eventos>
+				</Representante4>
+				<Representante5>
+					<Nome/>
+					<Idade/>
+					<CPF/>
+					<Email/>
+					<Profissao/>
+					<FormacaoAcademica/>
+					<FormaRemuneracao/>
+					<ValorPagoAno xsi:nil="true"/>
+					<PercentPatrimonioContabil xsi:nil="true"/>
+					<PercentPatrimonioValorMercado xsi:nil="true"/>
+					<QtdCotasDetidasFII xsi:nil="true"/>
+					<QtdCotasFIICompradas xsi:nil="true"/>
+					<QtdCotasFIIVendidas xsi:nil="true"/>
+					<DataEleicaoAssembleia xsi:nil="true"/>
+					<TerminoMandato xsi:nil="true"/>
+					<ExperienciasProfUltimosCincoAnos>
+					</ExperienciasProfUltimosCincoAnos>
+					<FundosExercaFuncaoRepresentante>
+					</FundosExercaFuncaoRepresentante>
+					<Eventos>
+						<CondenacaoCriminal/>
+						<CondenacaoProcAdminCVM/>
+					</Eventos>
+				</Representante5>
+			</RepresentantesCotistas>
+			<DiretorResponsavel>
+				<Nome>Roberta Anchieta da Silva</Nome>
+				<Idade>46</Idade>
+				<CPF>277.585.438-98</CPF>
+				<Email>relacionamento.reguladores@itau-unibanco.com.br</Email>
+				<Profissao>Bacharel em Matemática Aplicada</Profissao>
+				<FormacaoAcademica>Bacharel em Matemática, 1998 - UNICAMP;MBA em Finanças, 2002, INSPER; eMestrado Profissionalizante em ModelagemMatemática para Finanças – USP.</FormacaoAcademica>
+				<DataInicioFuncao>2021-02-17</DataInicioFuncao>
+				<QtdCotasDetidasFII>0</QtdCotasDetidasFII>
+				<QtdCotasFIICompradas>0</QtdCotasFIICompradas>
+				<QtdCotasFIIVendidas>0</QtdCotasFIIVendidas>
+				<ExperienciasProfUltimosCincoAnos>
+					<Experiencia>
+						<NomeEmpresa> Itaú Unibanco S.A.</NomeEmpresa>
+						<Periodo>Fevereiro/2021 – Atual</Periodo>
+						<CargoFuncoes>Diretor</CargoFuncoes>
+						<AtividadePrincipalEmpresa>Responsável perante a CVM pela atividade de administração de carteira de valores mobiliários, administração fiduciária.</AtividadePrincipalEmpresa>
+					</Experiencia>
+					<Experiencia>
+						<NomeEmpresa> Itaú Unibanco S.A.</NomeEmpresa>
+						<Periodo>Maio/2017 – Atual</Periodo>
+						<CargoFuncoes>Superintendente de Administração Fiduciária</CargoFuncoes>
+						<AtividadePrincipalEmpresa>Responsável pela administração fiduciária de mais de 3mil fundos, zelando pelos interesses dos cotistas.</AtividadePrincipalEmpresa>
+					</Experiencia>
+					<Experiencia>
+						<NomeEmpresa> Itaú Unibanco S.A.</NomeEmpresa>
+						<Periodo>Outubro/2005 – Abril/2017</Periodo>
+						<CargoFuncoes>Gerente de Estruturação de Produtos Asset</CargoFuncoes>
+						<AtividadePrincipalEmpresa>Responsável pelo desenvolvimento e gestão da prateleira de fundos de investimento, coletivos e exclusivos, bem como carteiras administradas e ETFs.</AtividadePrincipalEmpresa>
+					</Experiencia>
+				</ExperienciasProfUltimosCincoAnos>
+				<Eventos>
+					<CondenacaoCriminal>n/a</CondenacaoCriminal>
+					<CondenacaoProcAdminCVM>n/a</CondenacaoProcAdminCVM>
+				</Eventos>
+			</DiretorResponsavel>
+		</Governanca>
+		<DistribuicaoCotistas>
+			<AteCincoPorcento numCotistas="275388" numCotasDetidas="28244415" percDetidoRelTotal="1" percDetidoPF="0.8836" percDetidoPJ="0.1164"/>
+			<AcimaCincoAteDezPorcento numCotistas="0" numCotasDetidas="0" percDetidoRelTotal="0" percDetidoPF="0" percDetidoPJ="0"/>
+			<AcimaDezAteQuinzePorcento numCotistas="0" numCotasDetidas="0" percDetidoRelTotal="0" percDetidoPF="0" percDetidoPJ="0"/>
+			<AcimaQuinzeAteVintePorcento numCotistas="0" numCotasDetidas="0" percDetidoRelTotal="0" percDetidoPF="0" percDetidoPJ="0"/>
+			<AcimaVinteAteTrintaPorcento numCotistas="0" numCotasDetidas="0" percDetidoRelTotal="0" percDetidoPF="0" percDetidoPJ="0"/>
+			<AcimaTrintaAteQuarentaPorcento numCotistas="0" numCotasDetidas="0" percDetidoRelTotal="0" percDetidoPF="0" percDetidoPJ="0"/>
+			<AcimaQuarentaAteCinquentaPorcento numCotistas="0" numCotasDetidas="0" percDetidoRelTotal="0" percDetidoPF="0" percDetidoPJ="0"/>
+			<AcimaCiquentaPorcento numCotistas="0" numCotasDetidas="0" percDetidoRelTotal="0" percDetidoPF="0" percDetidoPJ="0"/>
+		</DistribuicaoCotistas>
+		<TransacoesInstrucaoCVM>
+		</TransacoesInstrucaoCVM>
+		<PoliticaDivulgacao>
+			<PoliticaDivulgacaoAtoFatoRelevante>www.intrag.com.br &gt; Documentos &gt; Políticas &gt; Política Fato Relevante_Fundos Imobiliários.</PoliticaDivulgacaoAtoFatoRelevante>
+			<PoliticaNegociacaoCotas>N/A</PoliticaNegociacaoCotas>
+			<PoliticaExercicioDireitoVoto>https://www.kinea.com.br/wp-content/uploads/2018/05/poltica-poltica-de-voto-kinea-201910.pdf</PoliticaExercicioDireitoVoto>
+			<FuncResponsaveisPoliticaDivulgacao>N/A</FuncResponsaveisPoliticaDivulgacao>
+		</PoliticaDivulgacao>
+		<RegrasPrazosChamadaCapital>N/A</RegrasPrazosChamadaCapital>
+	</InformeAnual>
+</DadosEconomicoFinanceiros>

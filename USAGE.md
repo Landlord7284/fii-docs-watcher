@@ -401,6 +401,11 @@ one row per fund, month and form line, with columns such as `ativo`, `competenci
 `item`, `unidade` and `valor`. It is rewritten on every sync, so a re-filing replaces the original.
 Load it once with Power Query (`;` separator, UTF-8, Portuguese locale) and filter by `ativo`.
 
+`_reports/Informe-Trimestral.csv` does the same for the fixed lines of the quarterly (ANEXO 39-II),
+with the same columns. `base` says which value of a line a row holds (`Contábil` or `Financeiro`,
+for instance), and `periodo` says whether it covers the quarter or, for lines F to M in the 2nd and
+4th quarters, the semester. The quarterly's property and asset lists are on its card only.
+
 Under Docker, `HISTORY_ENABLED=true` runs a sync after every
 sweep.
 
@@ -426,6 +431,7 @@ documents_root/
     2026-08-14.md                     what arrived today, with links
   _reports/
     Informe-Mensal.csv                every fund's monthly series, one long table
+    Informe-Trimestral.csv            every fund's quarterly series, one long table
     ABCD11/ABCD11_Informe-Mensal_evolutivo.pdf
                                       the last six months, in the form's layout
   2026-08-13/

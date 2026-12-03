@@ -6,8 +6,8 @@ delivery date, named like them:
 
     KNRI11_Rendimentos_1397433_V01.ficha.pdf
 
-A card shows the filing *in context* -- this month against last month and a
-year ago, this quarter's vacancy against the last -- because a single number
+A card shows the filing *in context* -- this month against last month, this
+quarter's statement against the last -- because a single number
 from a fund means little on its own, and the context is exactly what the
 history exists to supply.
 
@@ -55,7 +55,7 @@ log = logging.getLogger(__name__)
 
 # Characters a Latin-1 core font cannot draw, written as escapes so the
 # source stays unambiguous: em and en dash, curly quotes, bullet, ellipsis,
-# no-break space.
+# no-break space, and the summation sign ANEXO 39-II uses in its line codes.
 _REPLACEMENTS = {
     "\u2014": "-",
     "\u2013": "-",
@@ -66,6 +66,7 @@ _REPLACEMENTS = {
     "\u2022": "-",
     "\u2026": "...",
     "\u00a0": " ",
+    "\u2211": "soma ",
 }
 
 
@@ -234,78 +235,9 @@ def _monthly(pdf: _Card, repo: HistoryRepo, filing: Filing) -> None:
 
 
 def _quarterly(pdf: _Card, repo: HistoryRepo, filing: Filing) -> None:
-    results = series.quarterly_results(repo, filing.fundosnet_id)
-    result = next((r for r in results if r["document_id"] == filing.document_id), None)
-    if result:
-        pdf.section("Resultado do trimestre (regime financeiro)")
-        for name, key in (
-            ("Receitas de aluguel", "rental_income"),
-            ("Resultado líquido de imóveis", "real_estate_result"),
-            ("Resultado de ativos financeiros", "securities_result"),
-            ("Total de despesas", "expenses_total"),
-            ("Resultado trimestral", "quarter_result_financial"),
-            ("Rendimentos declarados", "declared_income"),
-            ("Rendimentos a distribuir", "income_payable"),
-        ):
-            pdf.kpi(name, fmt.big_money(result.get(key)))
-        if result.get("quarter_result_financial") and result.get("declared_income"):
-            pdf.kpi(
-                "Declarado / resultado do trimestre",
-                fmt.pct(result["declared_income"] / result["quarter_result_financial"], digits=1),
-            )
-
-    quarters = series.quarterly_properties(repo, filing.fundosnet_id)
-    position = next(
-        (i for i, q in enumerate(quarters) if q.document_id == filing.document_id), None
-    )
-    if position is not None:
-        current = quarters[position]
-        prior_period = series.shift_month(current.reference_date, -3) or ""
-        prior = next((q for q in quarters if q.reference_date[:7] == prior_period), None)
-        before = {r["name"]: r for r in (prior.rows if prior else [])}
-        pdf.section(f"Imóveis ({len(current.rows)})")
-        rows = sorted(current.rows, key=lambda r: -(r["revenue_share_pct"] or 0))
-        pdf.table(
-            ["Imóvel", "Área (m²)", "Vacância", "Var.", "Inadimpl.", "% receitas"],
-            [
-                [
-                    r["name"] or "",
-                    fmt.number(r["area"], digits=0),
-                    fmt.pct(r["vacancy_pct"], digits=1),
-                    fmt.pp(
-                        (r["vacancy_pct"] - before[r["name"]]["vacancy_pct"])
-                        if r["name"] in before
-                        and r["vacancy_pct"] is not None
-                        and before[r["name"]]["vacancy_pct"] is not None
-                        else None,
-                        digits=1,
-                    ),
-                    fmt.pct(r["delinquency_pct"], digits=1),
-                    fmt.pct(r["revenue_share_pct"], digits=1),
-                ]
-                for r in rows
-            ],
-            [68, 22, 22, 24, 22, 24],
-        )
-
-    holdings = series.receivables(repo, filing.fundosnet_id, filing.document_id)
-    if holdings:
-        total = sum(h["value"] or 0 for h in holdings)
-        pdf.section(f"Ativos financeiros ({len(holdings)} posições, {fmt.big_money(total)})")
-        top = sorted(holdings, key=lambda h: -(h["value"] or 0))[:10]
-        pdf.table(
-            ["Emissor", "Classe", "Valor", "Part."],
-            [
-                [
-                    h["issuer"] or "",
-                    h["asset_class"],
-                    fmt.big_money(h["value"]),
-                    fmt.pct((h["value"] or 0) / total if total else None, digits=1),
-                ]
-                for h in top
-            ],
-            [110, 22, 28, 22],
-        )
+    # Reached only when the filing does not stand for its quarter; a live
+    # quarterly filing is drawn in the form's layout by `_form_card`.
+    pdf.line_text("Este informe não é o vigente para o seu trimestre.")
 
 
 def _annual(pdf: _Card, repo: HistoryRepo, filing: Filing) -> None:
@@ -346,17 +278,18 @@ _BODIES = {
 }
 
 
-def _monthly_form(
+def _form_card(
     repo: HistoryRepo, filing: Filing, label: FundLabel, replaced: list[Filing]
 ) -> bytes | None:
-    """The monthly card in the ANEXO 39-I layout, beside the month before.
+    """A monthly or quarterly card in its form's layout, beside the period before.
 
     None when the filing is not (or no longer) the one standing for its
-    competence, which leaves the summary card to say so.
+    period, which leaves the summary card to say so.
     """
-    from . import evolution  # evolution imports this module for FundLabel
+    from . import evolution, quarterly  # both import this module for FundLabel
 
-    grid = evolution.build(repo, filing.fundosnet_id)
+    spec = evolution.MONTHLY if filing.kind is FilingKind.MONTHLY else evolution.QUARTERLY
+    grid = evolution.build(repo, filing.fundosnet_id, spec)
     index = next(
         (i for i, c in enumerate(grid.columns) if (c.document_id, c.version) == filing.identity),
         None,
@@ -368,7 +301,11 @@ def _monthly_form(
         "Os valores substituídos não aparecem mais em nenhuma ficha ou relatório."
         for old in replaced
     )
-    return evolution.render_card(grid, label, index, notes=notes)
+    appendix = None
+    if filing.kind is FilingKind.QUARTERLY:
+        content = repo.raw_xml(*filing.identity)
+        appendix = quarterly.appendix(content) if content else None
+    return evolution.render_card(grid, label, index, notes=notes, appendix=appendix)
 
 
 def render(repo: HistoryRepo, filing: Filing, label: FundLabel) -> bytes:
@@ -378,10 +315,10 @@ def render(repo: HistoryRepo, filing: Filing, label: FundLabel) -> bytes:
         for f in repo.filings(filing.fundosnet_id)
         if (f.superseded_by_id, f.superseded_by_version) == filing.identity
     ]
-    if filing.kind is FilingKind.MONTHLY:
-        monthly = _monthly_form(repo, filing, label, replaced)
-        if monthly is not None:
-            return monthly
+    if filing.kind in {FilingKind.MONTHLY, FilingKind.QUARTERLY}:
+        form = _form_card(repo, filing, label, replaced)
+        if form is not None:
+            return form
     pdf = _Card()
     pdf.set_title(_t(f"{label.title} - {LABELS[filing.kind]} {filing.reference_date or ''}"))
     pdf.set_creator("fii-docs-watcher")

@@ -42,7 +42,7 @@ log = logging.getLogger(__name__)
 
 # Bump whenever extraction changes. Every stored filing whose `parsed_version`
 # differs is re-parsed from its raw XML on the next sync.
-PARSER_VERSION = 1
+PARSER_VERSION = 2
 
 ROOT = "DadosEconomicoFinanceiros"
 
@@ -481,7 +481,15 @@ def quarterly_result(root: Node, filing: Filing) -> list[dict[str, Any]]:
             "declared_income": _number(distribution, "RendimentosDeclarados"),
             "income_paid_in_advance": _number(distribution, "RendimentosPagosAntec"),
             "income_payable": _number(distribution, "RendimentoPagar"),
-            "retained_income": _number(distribution, "ParcelasRendimentosRetidos"),
+            # H: a list of parcels, each carrying its amount in an attribute.
+            "retained_income": _sum(
+                [
+                    _num(parcel.attrs.get("valor"))
+                    for parcel in distribution.findall("ParcelasRendimentosRetidos/Parcela")
+                ]
+            )
+            if distribution is not None
+            else None,
         }
     ]
 

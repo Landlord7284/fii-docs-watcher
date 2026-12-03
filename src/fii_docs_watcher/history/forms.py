@@ -1,7 +1,8 @@
 """The regulatory forms, line by line, as the source renders them.
 
 A reader of these filings knows them by the form Fundos.NET shows -- ANEXO
-39-I for the Informe Mensal -- so the evolution reports reproduce that form:
+39-I for the Informe Mensal, ANEXO 39-II for the Informe Trimestral -- so the
+cards and reports reproduce that form:
 the same numbered lines, in the same order, under the same labels, in
 Portuguese. Each line names the XML path its value comes from, as stored in
 the `facts` table.
@@ -46,10 +47,34 @@ class Line:
 
 
 @dataclass(frozen=True)
+class Column:
+    """One of several values a line carries, as an attribute of its element.
+
+    The quarterly statement reports every account twice, `contabil` and
+    `financeiro`, on one element; the lease tables report two percentages.
+    A section with columns reads `line.path + suffix` for each of them.
+    """
+
+    suffix: str  # "@financeiro"
+    short: str  # column header in a PDF
+    long: str  # the form's own column header, for the CSV
+
+
+@dataclass(frozen=True)
 class Section:
     title: str
     lines: tuple[Line, ...]
     value_header: str = ""
+    columns: tuple[Column, ...] = ()
+    # In the 2nd and 4th quarters these lines accumulate the whole semester.
+    semiannual: bool = False
+
+    def paths(self, line: Line) -> list[str]:
+        if line.path is None:
+            return []
+        if not self.columns:
+            return [line.path]
+        return [line.path + column.suffix for column in self.columns]
 
 
 _G = "DadosGerais/"
@@ -394,7 +419,394 @@ MONTHLY_BODY = "InformeMensal/"
 
 
 def mapped_paths(sections: tuple[Section, ...], header: tuple[Line, ...] = ()) -> set[str]:
+    """Every path a line reads, and the bare element of a line read by attribute."""
     paths = {line.path for line in header if line.path}
     for section in sections:
-        paths.update(line.path for line in section.lines if line.path)
+        for line in section.lines:
+            if line.path:
+                paths.add(line.path)
+                paths.update(section.paths(line))
     return paths
+
+
+# --------------------------------------------------------------- ANEXO 39-II
+#
+# The Informe Trimestral. Only the lines that are the same quantity every
+# quarter are mapped here: they form a series. The position lists -- properties
+# and their tenants, land, CRI and the other financial assets, acquisitions and
+# disposals, guaranteed yield -- have no identity that survives from one
+# quarter to the next (names are free text, repeated and rewritten), so they
+# are drawn as a snapshot on the card (`quarterly.py`) and never enter a series.
+
+_Q = "InformeTrimestral/"
+_IMOV = _Q + "InfoTipoAtivo/DireitosReaisImoveis/Imoveis/ImoveisRendaAcabados/"
+_LIQ = _Q + "InfoTipoAtivo/AtivosNecessidadeLiquidez/"
+_DRE = _Q + "DemonstracoesContabilFinanc/"
+_EST = _DRE + "AtivosImobiliarios/Estoques/"
+_PRO = _DRE + "AtivosImobiliarios/PropriedadesInvest/"
+_TVM = _DRE + "AtivosImobiliarios/TVM/"
+_REC = _DRE + "RecursosLiquidez/"
+_OUT = _DRE + "OutrasReceitasDespesas/"
+_DIS = _Q + "DistrResultadoAcumulado/"
+
+QUARTERLY_HEADER: tuple[Line, ...] = (
+    Line("", "Nome do Fundo", _G + "NomeFundo", Fmt.TEXT),
+    Line("", "CNPJ do Fundo", _G + "CNPJFundo", Fmt.TEXT),
+    Line("", "Data de Funcionamento", _G + "DataFuncionamento", Fmt.DATE),
+    Line("", "Público Alvo", _G + "PublicoAlvo", Fmt.TEXT),
+    Line("", "Código ISIN", _G + "CodigoISIN", Fmt.TEXT),
+    Line("", "Quantidade de cotas emitidas", _G + "QtdCotasEmitidas", Fmt.UNITS),
+    Line("", "Fundo Exclusivo?", _G + "FundoExclusivo", Fmt.BOOL),
+    Line(
+        "",
+        "Cotistas possuem vínculo familiar ou societário familiar?",
+        _G + "VinculoFamiliarCotistas",
+        Fmt.BOOL,
+    ),
+    Line("", "Classificação", _G + "Autorregulacao/Classificacao", Fmt.TEXT),
+    Line("", "Subclassificação", _G + "Autorregulacao/Subclassificacao", Fmt.TEXT),
+    Line("", "Mandato", _G + "Autorregulacao/Mandato", Fmt.TEXT, legacy=True),
+    Line("", "Gestão", _G + "Autorregulacao/TipoGestao", Fmt.TEXT),
+    Line("", "Segmento de Atuação", _G + "Autorregulacao/SegmentoAtuacao", Fmt.TEXT),
+    Line("", "Prazo de Duração", _G + "PrazoDuracao", Fmt.TEXT),
+    Line("", "Data do Prazo de Duração", _G + "DataPrazoDuracao", Fmt.DATE),
+    Line("", "Encerramento do exercício social", _G + "EncerramentoExercicio", Fmt.TEXT),
+    Line("", "Nome do Administrador", _G + "NomeAdministrador", Fmt.TEXT),
+    Line("", "CNPJ do Administrador", _G + "CNPJAdministrador", Fmt.TEXT),
+    Line("", "Site", _G + "Site", Fmt.TEXT),
+    Line("", "E-mail", _G + "Email", Fmt.TEXT),
+    Line("", "Competência", _G + "Competencia", Fmt.TEXT),
+    Line("", "Data de Encerramento do Trimestre", _G + "DataEncerTrimestre", Fmt.DATE),
+    Line("", 'O Fundo se enquadra na definição da nota "6"', _G + "EnquadraNotaSeis", Fmt.BOOL),
+)
+
+_LEASE_COLUMNS = (
+    Column(
+        "@percentReceitaImovel",
+        "% receitas imóveis",
+        "% em relação ao valor total das receitas auferidas pelo fundo advindas de imóveis "
+        "para renda acabados",
+    ),
+    Column("@percentReceitasFII", "% receitas FII", "% em relação às receitas do FII"),
+)
+
+_MATURITIES = (
+    ("Até 3 meses", "AteTresMeses"),
+    ("De 3 meses e 1 dia a 6 meses", "TresAteSeisMeses"),
+    ("De 6 meses e 1 dia a 9 meses", "SeisAteNoveMeses"),
+    ("De 9 meses e 1 dia a 12 meses", "NoveAteDozeMeses"),
+    ("De 12 meses e 1 dia a 15 meses", "DozeAteQuinzeMeses"),
+    ("De 15 meses e 1 dia a 18 meses", "QuinzeAteDezoitoMeses"),
+    ("De 18 meses e 1 dia a 21 meses", "DezoitoAteVinteUmMeses"),
+    ("De 21 meses e 1 dia a 24 meses", "VinteUmAteVinteQuatroMeses"),
+    ("De 24 meses e 1 dia a 27 meses", "VinteQuatroAteVinteSeteMeses"),
+    ("De 27 meses e 1 dia a 30 meses", "VinteSeteAteTrintaMeses"),
+    ("De 30 meses e 1 dia a 33 meses", "TrintaAteTrintaTresMeses"),
+    ("De 33 meses e 1 dia a 36 meses", "TrintaTresAteTrintaSeisMeses"),
+    ("Acima de 36 meses", "AcimaTrintaSeisMeses"),
+    ("Prazo indeterminado", "PrazoIndeterminado"),
+)
+
+_RESULT_COLUMNS = (
+    Column("@contabil", "Contábil", "Contábil"),
+    Column("@financeiro", "Financeiro", "Financeiro"),
+)
+
+
+def _account(label: str, path: str, level: int = 2) -> Line:
+    return Line("", label, path, level=level)
+
+
+def _subtotal(label: str, path: str, level: int = 1) -> Line:
+    return Line("", label, path, level=level, bold=True)
+
+
+def _heading(code: str, label: str, level: int = 0) -> Line:
+    return Line(code, label, None, level=level, bold=level == 0)
+
+
+QUARTERLY: tuple[Section, ...] = (
+    Section(
+        "1.1.2.1.2 Distribuição dos contratos de locação dos imóveis por prazo de vencimento",
+        tuple(
+            Line("", label, _IMOV + "DistrContratosPrazo/" + tag, Fmt.PCT)
+            for label, tag in _MATURITIES
+        ),
+        columns=_LEASE_COLUMNS,
+    ),
+    Section(
+        "1.1.2.1.3 Distribuição dos contratos dos imóveis por indexador de reajuste",
+        tuple(
+            Line("", label, _IMOV + "DistrContratosIndexador/" + tag, Fmt.PCT)
+            for label, tag in (
+                ("IGP-M", "IGPM"),
+                ("INPC", "INPC"),
+                ("IPCA", "IPCA"),
+                ("INCC", "INCC"),
+            )
+        ),
+        columns=_LEASE_COLUMNS,
+    ),
+    Section(
+        "1.3 Ativos mantidos para as Necessidades de liquidez",
+        (
+            Line("", "Disponibilidades", _LIQ + "Disponibilidades"),
+            Line("", "Títulos Públicos", _LIQ + "TitulosPublicos"),
+            Line("", "Títulos Privados", _LIQ + "TitulosPrivados"),
+            Line("", "Fundos de Renda Fixa", _LIQ + "FundosRendaFixa"),
+        ),
+        value_header="Valor (R$)",
+    ),
+    Section(
+        "Demonstrações Trimestrais dos Resultados Contábil e Financeiro",
+        (
+            _heading("A", "Ativos Imobiliários"),
+            _heading("", "Estoques:", level=1),
+            _account("(+) Receita de venda de imóveis em estoque", _EST + "ReceitasVenda"),
+            _account("(-) Custo dos imóveis em estoque vendidos", _EST + "CustoImovEstoque"),
+            _account("(+/-) Ajuste ao valor de realização dos estoques", _EST + "AjusteValor"),
+            _account(
+                "(+/-) Outras receitas/despesas de imóveis em estoque", _EST + "OutrasRecOuDesp"
+            ),
+            _subtotal("Resultado líquido de imóveis em estoque", _EST + "ResultadoLiquido"),
+            _heading("", "Propriedades para investimento:", level=1),
+            _account(
+                "(+) Receitas de aluguéis das propriedades para investimento",
+                _PRO + "ReceitasAlugueis",
+            ),
+            _account(
+                "(-) Despesas com manutenção e conservação das propriedades para investimento",
+                _PRO + "DespManutencaoConservacao",
+            ),
+            _account(
+                "(+) Receitas de venda de propriedades para investimento", _PRO + "ReceitasVenda"
+            ),
+            _account(
+                "(-) Custo das propriedades para investimento vendidas",
+                _PRO + "CustoPropriedadesVendidas",
+            ),
+            _account(
+                "(+/-) Ajuste ao valor justo das propriedades para investimento",
+                _PRO + "AjusteValor",
+            ),
+            _account(
+                "(+/-) Outras receitas/despesas das propriedades para investimento",
+                _PRO + "OutrasRecOuDesp",
+            ),
+            _subtotal("Resultado líquido de imóveis para renda", _PRO + "ResultadoLiquido"),
+            _heading(
+                "",
+                'Ativos imobiliários representados por Títulos e Valores Mobiliários ("TVM"):',
+                level=1,
+            ),
+            _account(
+                "(+) Receitas de juros dos ativos imobiliários representados por TVM",
+                _TVM + "ReceitasJuros",
+            ),
+            _account(
+                "(+/-) Ajuste ao valor justo dos ativos imobiliários representados por TVM",
+                _TVM + "AjusteValor",
+            ),
+            _account(
+                "(+) Resultado na venda de ativos imobiliários representados por TVM",
+                _TVM + "ResultadoVenda",
+            ),
+            _account(
+                "(+/-) Outras receitas/despesas de ativos imobiliários representados por TVM",
+                _TVM + "OutrasRecOuDesp",
+            ),
+            _subtotal(
+                "Resultado líquido de ativos imobiliários representados por TVM",
+                _TVM + "ResultadoLiquido",
+            ),
+            _subtotal(
+                "Resultado líquido dos ativos imobiliários",
+                _DRE + "AtivosImobiliarios/ResultadoLiquidoTotal",
+                level=0,
+            ),
+            _heading("B", "Recursos mantidos para as necessidades de liquidez"),
+            _account(
+                "(+) Receitas de juros de aplicações financeiras",
+                _REC + "ReceitasJurosAplicacoes",
+                level=1,
+            ),
+            _account(
+                "(+/-) Ajuste ao valor justo de aplicações financeiras",
+                _REC + "AjusteValorAplicacoes",
+                level=1,
+            ),
+            _account(
+                "(+/-) Resultado na venda de aplicações financeiras",
+                _REC + "ResultadoVendaAplicacoes",
+                level=1,
+            ),
+            _account(
+                "(+/-) Outras receitas/despesas de aplicações financeiras",
+                _REC + "OutrasRecOuDespAplicacoes",
+                level=1,
+            ),
+            _subtotal(
+                "Resultado líquido dos recursos mantidos para as necessidades de liquidez",
+                _REC + "ResultadoLiquido",
+                level=0,
+            ),
+            Line(
+                "C",
+                "Resultado líquido com instrumentos financeiros derivativos",
+                _DRE + "ResultadoLiquidoDerivativos",
+                bold=True,
+            ),
+            _heading("D", "Outras receitas/despesas"),
+            _account("(-) Taxa de administração", _OUT + "TaxaAdministracao", level=1),
+            _account("(-) Taxa de desempenho (performance)", _OUT + "TaxaDesempenho", level=1),
+            _account(
+                "(-) Consultoria especializada de que trata o art. 31, II, ICVM 472",
+                _OUT + "ConsultoriaEspecializada",
+                level=1,
+            ),
+            _account(
+                "(-) Empresa especializada de que trata o art. 31, III, ICVM 472",
+                _OUT + "EmpresaEspecializada",
+                level=1,
+            ),
+            _account(
+                "(-) Formador de mercado de que trata o art. 31, IV, ICVM 472",
+                _OUT + "FormadorMercado",
+                level=1,
+            ),
+            _account(
+                "(-) Custódia dos títulos e valores mobiliários do FII",
+                _OUT + "CustodiaTitulosValores",
+                level=1,
+            ),
+            _account("(-) Auditoria independente", _OUT + "AuditoriaIndependente", level=1),
+            _account("(-) Representante(s) de cotistas", _OUT + "RepresentantesCotistas", level=1),
+            _account(
+                "(-) Taxas, impostos ou contribuições federais, estaduais e municipais "
+                "(incluindo a CVM)",
+                _OUT + "TaxasImpostosContribuicoes",
+                level=1,
+            ),
+            _account(
+                "(-) Comissões e emolumentos pagos sobre as operações do FII",
+                _OUT + "ComissoesEmolumentos",
+                level=1,
+            ),
+            _account(
+                "(-) Honorários de advogados, custas e despesas correlatas incorridas em defesa "
+                "dos interesses do FII (Judicial ou Extrajudicialmente)",
+                _OUT + "HonorariosDespesasDefesas",
+                level=1,
+            ),
+            _account(
+                "(-) Gastos derivados da celebração de contratos de seguro sobre os ativos do FII",
+                _OUT + "GastosContratosSeguros",
+                level=1,
+            ),
+            _account(
+                "(-) Despesas com avaliações obrigatórias", _OUT + "DespesasAvaliacoes", level=1
+            ),
+            _account(
+                "(-) Taxa de ingresso ou saída dos fundos de que o FII seja cotista",
+                _OUT + "TaxasIngressoSaidaFundos",
+                level=1,
+            ),
+            _account(
+                "(-) Despesas com o registro de documentos em cartório",
+                _OUT + "DespesasRegistroCartorio",
+                level=1,
+            ),
+            _account("(+/-) Outras receitas/despesas", _OUT + "OutrasRecOuDesp", level=1),
+            _subtotal("Total de outras receitas/despesas", _OUT + "Total", level=0),
+            Line(
+                "E = A + B + C + D",
+                "Resultado contábil/financeiro trimestral líquido",
+                _DRE + "ResultadoTrimestralLiquido",
+                bold=True,
+            ),
+        ),
+        columns=_RESULT_COLUMNS,
+    ),
+    Section(
+        "Distribuição do resultado acumulado no trimestre/semestre",
+        (
+            Line(
+                "F = ∑E",
+                "Resultado financeiro líquido acumulado no trimestre/semestre corrente",
+                _DIS + "ResultadoFinanLiqAcumulado",
+                bold=True,
+            ),
+            Line(
+                "G = 0,95 x F",
+                "95% do resultado financeiro líquido acumulado (art. 10, p.u., da Lei 8.668/93)",
+                _DIS + "PercentResultFinanLiqAcumulado",
+                bold=True,
+            ),
+            Line(
+                "H.i",
+                "(-) Parcela do resultado financeiro não declarada para distribuição ao longo "
+                "do trimestre (1º ou 3º)",
+                _DIS + "ParcelaDistribuidaTriSeguinte",
+                level=1,
+            ),
+            Line(
+                "I.i",
+                "(+) Lucro contábil passível de distribuição que excede ao total do resultado "
+                "financeiro",
+                _DIS + "LucroContabil",
+                level=1,
+            ),
+            Line(
+                "I.ii",
+                "(+) Resultado financeiro que excede o mínimo de 95%",
+                _DIS + "ResultadoFinanceiroExcedeMinimo",
+                level=1,
+            ),
+            Line(
+                "J = G - ∑H + I",
+                "Rendimentos declarados",
+                _DIS + "RendimentosDeclarados",
+                bold=True,
+            ),
+            Line(
+                "K",
+                "(-) Rendimentos pagos antecipadamente durante o trimestre/semestre",
+                _DIS + "RendimentosPagosAntec",
+                level=1,
+            ),
+            Line(
+                "L = J - K",
+                "Rendimento líquido a pagar remanescente no encerramento do trimestre/semestre",
+                _DIS + "RendimentoPagar",
+                bold=True,
+            ),
+            Line(
+                "M = J/F",
+                "% do resultado financeiro líquido declarado no trimestre/semestre",
+                _DIS + "ResultadoLiquidoDeclarado",
+                Fmt.PCT,
+                bold=True,
+            ),
+        ),
+        value_header="Valor (R$)",
+        semiannual=True,
+    ),
+)
+
+QUARTERLY_BODY = _Q
+
+# Paths under these segments belong to a position list or to free text, never
+# to a series: they are drawn on the card and kept out of "unmapped".
+QUARTERLY_POSITIONS = (
+    "/Terrenos",
+    "/Lst",
+    "/AtivosFinanceiros/",
+    "/OutrosDireitosReais",
+    "/OutrosIndicadores",
+    "/CaractContratuais",
+    "/PoliticaContratacaoSeguro",
+    "/JustificativaDesempenho",
+    "/AquisicoesAlienacoes/",
+    "/RentabilidadeGarantida/",
+    "/ParcelasRendimentosRetidos",
+)

@@ -8,7 +8,7 @@ The order is what makes each output correct:
               compare with the months the same backfill fetched after it, and
               after the ticker, so its filename carries it
     retire    delete the cards of filings that stopped being live
-    reports   regenerate every fund's evolution PDF and the all-funds CSV
+    reports   regenerate every fund's monthly evolution PDF and the all-funds CSVs
 
 Pipeline B takes its own lock: a sweep and a history sync never wait on each
 other, because they share no state but the archive's day directories, where B

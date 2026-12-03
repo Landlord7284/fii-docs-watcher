@@ -9,8 +9,6 @@ the series silently doubling a month.
 
 from __future__ import annotations
 
-from collections import defaultdict
-from dataclasses import dataclass
 from typing import Any
 
 from .store import HistoryRepo
@@ -51,41 +49,6 @@ def quarterly_results(repo: HistoryRepo, fundosnet_id: int) -> list[dict[str, An
 
 def annual(repo: HistoryRepo, fundosnet_id: int) -> list[dict[str, Any]]:
     return _latest_per(_rows(repo, "annual", fundosnet_id), "reference_date")
-
-
-@dataclass
-class QuarterProperties:
-    reference_date: str
-    document_id: int
-    rows: list[dict[str, Any]]
-
-
-def quarterly_properties(repo: HistoryRepo, fundosnet_id: int) -> list[QuarterProperties]:
-    """Property rows grouped by quarter, oldest first, one filing per quarter."""
-    by_filing: dict[tuple[str, int, int], list[dict[str, Any]]] = defaultdict(list)
-    for row in _rows(repo, "quarterly_properties", fundosnet_id):
-        if row["reference_date"]:
-            by_filing[(row["reference_date"], row["version"], row["document_id"])].append(row)
-    chosen: dict[str, tuple[int, int]] = {}
-    for reference, version, document_id in by_filing:
-        if reference not in chosen or (version, document_id) > chosen[reference]:
-            chosen[reference] = (version, document_id)
-    return [
-        QuarterProperties(
-            reference_date=reference,
-            document_id=chosen[reference][1],
-            rows=by_filing[(reference, *chosen[reference])],
-        )
-        for reference in sorted(chosen)
-    ]
-
-
-def receivables(repo: HistoryRepo, fundosnet_id: int, document_id: int) -> list[dict[str, Any]]:
-    return [
-        row
-        for row in _rows(repo, "quarterly_receivables", fundosnet_id)
-        if row["document_id"] == document_id
-    ]
 
 
 def shift_month(period: str | None, months: int) -> str | None:

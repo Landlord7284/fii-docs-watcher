@@ -254,19 +254,20 @@ def execute(
     discovery_window = retention_window(config.sweep_days(monitor=monitor))
     report.window = window
     report.discovery_window = discovery_window
-    log.info(
-        "run starting",
-        extra={
-            "profile": "monitor" if monitor else "sweep",
-            "window": str(window),
-            "retention_days": window.days,
-            "discovery_window": str(discovery_window),
-            "discovery_days": discovery_window.days,
-            "dry_run": dry_run,
-            "config": str(config.source_path) if config.source_path else "built-in defaults",
-            "formats": ",".join(config.download.formats),
-        },
-    )
+    # What this run asks about, once: the per-entity lines that follow leave
+    # the window out rather than repeat it on every one of them.
+    context: dict[str, object] = {"profile": "monitor" if monitor else "sweep"}
+    if discovery_window != window:
+        context["discovery"] = discovery_window
+    context["retention"] = window
+    if discovery_window.first > window.first:
+        # Said once here instead of `watermark_advanced=no` on every entity.
+        context["watermark"] = "held (discovery does not reach the retention frontier)"
+    context["formats"] = config.download.formats
+    if dry_run:
+        context["dry_run"] = True
+    context["config"] = config.source_path or "built-in defaults"
+    log.info("run starting", extra=context)
 
     prepare_roots(config)
 

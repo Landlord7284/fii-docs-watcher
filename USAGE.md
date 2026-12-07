@@ -97,6 +97,8 @@ Schedules live here; how many days each profile covers lives in `[discovery]` in
 how often to look and how far back are different questions, and a change of cadence should not read
 like a change of coverage. Both expressions are read in the source's timezone, so a time here means
 what a directory name means. Five fields, not the six-field form whose first field is seconds.
+Runs never overlap: a firing that lands mid-run is skipped, and a skipped sweep is logged as a
+warning.
 
 The catch-up on start is the sweep, because a container start usually follows a restart, an update
 or downtime — the gap case, and the one the monitor's narrow window cannot see. Disabling both

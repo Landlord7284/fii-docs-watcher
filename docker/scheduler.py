@@ -27,7 +27,9 @@ retuning coverage stays a configuration edit.
 The loop is serial: it spawns one run and waits for it. A firing that lands
 while a run is still going is skipped rather than queued, so the two profiles
 never contend for the lock, and a monitor missed under a long sweep costs
-nothing -- its window overlaps the next firing's.
+nothing -- its window overlaps the next firing's. The reverse is not free: a
+sweep missed under a long monitor run loses that day's backstop, so it is
+logged as a warning.
 
 Pipeline B has no schedule here. `run` itself brings the structured filings
 up to date after the sweep, when `[history].enabled` says so, so a container
@@ -49,10 +51,10 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from fii_docs_watcher import clock, config
-from fii_docs_watcher.errors import ConfigError, WatcherError
+from fii_docs_watcher.errors import ConfigError
 from fii_docs_watcher.logging_setup import configure
 
 log = logging.getLogger("fii_docs_watcher.scheduler")
@@ -196,12 +198,26 @@ class Schedule:
 PROFILE_ARGUMENTS = {"sweep": ("run",), "monitor": ("run", "--monitor")}
 
 
+_TRUE_SPELLINGS = frozenset({"1", "true", "yes", "on"})
+_FALSE_SPELLINGS = frozenset({"0", "false", "no", "off"})
+
+
 def _env_flag(name: str, default: bool) -> bool:
-    """Read a boolean variable, defaulting only when it is unset or blank."""
+    """Read a boolean variable, defaulting only when it is unset or blank.
+
+    Anything that is neither a yes nor a no is refused. Reading it as `false`
+    would let a typo such as `MONITOR_ENABLED=ture` switch a profile off with
+    nothing to show for it but an absent schedule in the start-up line.
+    """
     raw = os.environ.get(name)
     if raw is None or not raw.strip():
         return default
-    return raw.strip().lower() in {"1", "true", "yes", "on"}
+    value = raw.strip().lower()
+    if value in _TRUE_SPELLINGS:
+        return True
+    if value in _FALSE_SPELLINGS:
+        return False
+    raise ScheduleError(f"{name} must be true or false, not {raw.strip()!r}")
 
 
 def _schedule_for(profile: str, expression: str, fallback: str) -> Schedule | None:
@@ -351,6 +367,62 @@ def due(schedules: dict[str, Schedule | None], moment: datetime) -> str | None:
     return None
 
 
+def missed_firings(
+    schedule: Schedule | None, started: datetime, finished: datetime
+) -> list[datetime]:
+    """Every minute in which `schedule` fired while a run held the loop.
+
+    The span runs from the minute the run started through the minute it
+    finished, both included: the loop evaluates neither again, since it moves
+    on to the next minute once the run returns. Stepping is done in UTC and each
+    minute read back in the zone `started` carries, so a DST transition can
+    neither repeat a minute nor invent one.
+    """
+    if schedule is None:
+        return []
+    zone = started.tzinfo
+    moment = started.astimezone(UTC).replace(second=0, microsecond=0)
+    end = finished.astimezone(UTC)
+    hits = []
+    while moment <= end:
+        local = moment.astimezone(zone)
+        if schedule.matches(local):
+            hits.append(local)
+        moment += timedelta(minutes=1)
+    return hits
+
+
+def run_profile(runner: Runner, profile: str, schedules: dict[str, Schedule | None]) -> None:
+    """Run one profile, survive a failure to start it, and report a lost sweep.
+
+    The loop is serial, so a firing that lands mid-run is dropped. For the
+    monitor that costs nothing -- its window overlaps the next firing's. The
+    sweep is different: it fires once a day and is the monitor's backstop, so a
+    monitor run that outlasts the sweep's minute takes that day's sweep with it.
+    That is said out loud rather than left to surface days later as a stale
+    watermark. A run of the sweep itself covers any firing it overlaps.
+    """
+    started = clock.now()
+    try:
+        runner.run_once(profile)
+    except Exception:
+        # Spawning can fail with OSError (no memory, no processes left); a loop
+        # that died here would stop the archive until the container restarted.
+        log.exception("the run could not be started; continuing", extra={"profile": profile})
+    if profile == "sweep" or runner.stopping:
+        return
+    skipped = missed_firings(schedules.get("sweep"), started, clock.now())
+    if skipped:
+        log.warning(
+            "the sweep's firing fell during another run and was skipped; "
+            "it runs again at its next firing",
+            extra={
+                "profile": profile,
+                "skipped": [moment.strftime("%Y-%m-%dT%H:%M") for moment in skipped],
+            },
+        )
+
+
 def startup_refusal(schedules: dict[str, Schedule | None]) -> str | None:
     """Why this combination of schedules must not start, if it must not.
 
@@ -416,7 +488,7 @@ def main() -> int:
     )
 
     if on_start != "none":
-        runner.run_once(on_start)
+        run_profile(runner, on_start, schedules)
 
     last_fired: str | None = None
     while not runner.stopping:
@@ -434,12 +506,7 @@ def main() -> int:
         if profile is None:
             continue
         last_fired = stamp
-        try:
-            runner.run_once(profile)
-        except WatcherError:
-            # run_once only spawns a process, but a loop that dies on an
-            # unexpected error would stop the archive silently.
-            log.exception("the run could not be started; continuing")
+        run_profile(runner, profile, schedules)
 
     log.info("scheduler stopped")
     return 0

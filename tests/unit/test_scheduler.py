@@ -8,6 +8,7 @@ logic with real edge cases, so it is tested like anything else.
 from __future__ import annotations
 
 import importlib.util
+import logging
 import sys
 import time
 from datetime import UTC, datetime, timedelta
@@ -287,6 +288,17 @@ class TestProfiles:
         clean_environment.setenv("MONITOR_ENABLED", "false")
         assert scheduler._schedule_for("monitor", "", "0 7-23 * * *") is None
 
+    @pytest.mark.parametrize("spelling", ["true", "Yes", "1", "on"])
+    def test_every_yes_spelling_enables(self, clean_environment, spelling) -> None:
+        clean_environment.setenv("MONITOR_ENABLED", spelling)
+        assert scheduler._schedule_for("monitor", "", "0 7-23 * * *") is not None
+
+    def test_a_flag_that_is_neither_yes_nor_no_is_refused(self, clean_environment) -> None:
+        # Read as false, a typo would switch the profile off without a word.
+        clean_environment.setenv("MONITOR_ENABLED", "ture")
+        with pytest.raises(ScheduleError, match="MONITOR_ENABLED must be true or false"):
+            scheduler._schedule_for("monitor", "", "0 7-23 * * *")
+
 
 class TestTheSweepIsMandatoryUnderTheMonitor:
     """The sweep absorbs every document the monitor's name gate misses.
@@ -401,3 +413,61 @@ class TestPipelineBIsNotScheduledHere:
 
     def test_the_monitor_spawns_only_run_monitor(self, monkeypatch) -> None:
         assert self._spawned(monkeypatch, "monitor") == [("run", "--monitor")]
+
+
+class TestTheLoop:
+    """What happens around a run: a lost sweep is reported, a failed spawn survived."""
+
+    TZ = ZoneInfo("America/Sao_Paulo")
+
+    def _at(self, hour: int, minute: int, second: int = 0) -> datetime:
+        return datetime(2026, 8, 14, hour, minute, second, tzinfo=self.TZ)
+
+    def _run(self, monkeypatch, profile, started, finished, run_once=None) -> None:
+        moments = iter([started, finished])
+        monkeypatch.setattr(scheduler.clock, "now", lambda: next(moments))
+        runner = scheduler.Runner()
+        monkeypatch.setattr(runner, "run_once", run_once or (lambda _profile: 0))
+        schedules = {
+            "sweep": Schedule.parse("0 8 * * *"),
+            "monitor": Schedule.parse("0 7-23 * * *"),
+        }
+        scheduler.run_profile(runner, profile, schedules)
+
+    def test_the_span_includes_the_minutes_it_starts_and_ends_in(self) -> None:
+        sweep = Schedule.parse("0 8 * * *")
+        assert scheduler.missed_firings(sweep, self._at(8, 0, 5), self._at(8, 0, 50)) == [
+            self._at(8, 0)
+        ]
+        assert scheduler.missed_firings(sweep, self._at(7, 0, 5), self._at(8, 0, 1)) == [
+            self._at(8, 0)
+        ]
+        assert scheduler.missed_firings(sweep, self._at(7, 0, 5), self._at(7, 59, 59)) == []
+        assert scheduler.missed_firings(None, self._at(7, 0), self._at(9, 0)) == []
+
+    def test_a_monitor_run_that_swallows_the_sweep_says_so(self, monkeypatch, caplog) -> None:
+        with caplog.at_level(logging.WARNING, logger="fii_docs_watcher.scheduler"):
+            self._run(monkeypatch, "monitor", self._at(7, 0, 2), self._at(8, 3, 40))
+        warnings = [r for r in caplog.records if "sweep's firing" in r.getMessage()]
+        assert len(warnings) == 1
+        assert warnings[0].skipped == ["2026-08-14T08:00"]
+
+    def test_a_monitor_run_clear_of_the_sweep_is_quiet(self, monkeypatch, caplog) -> None:
+        with caplog.at_level(logging.WARNING, logger="fii_docs_watcher.scheduler"):
+            self._run(monkeypatch, "monitor", self._at(9, 0, 2), self._at(9, 40))
+        assert not caplog.records
+
+    def test_a_sweep_run_covers_any_sweep_firing_it_overlaps(self, monkeypatch, caplog) -> None:
+        with caplog.at_level(logging.WARNING, logger="fii_docs_watcher.scheduler"):
+            self._run(monkeypatch, "sweep", self._at(7, 30), self._at(8, 30))
+        assert not caplog.records
+
+    def test_a_run_that_cannot_be_spawned_does_not_end_the_loop(
+        self, monkeypatch, caplog
+    ) -> None:
+        def refuse(_profile):
+            raise OSError(12, "Cannot allocate memory")
+
+        with caplog.at_level(logging.ERROR, logger="fii_docs_watcher.scheduler"):
+            self._run(monkeypatch, "monitor", self._at(9, 0), self._at(9, 0, 1), refuse)
+        assert any("could not be started" in r.getMessage() for r in caplog.records)

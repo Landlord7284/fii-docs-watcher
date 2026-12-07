@@ -20,7 +20,7 @@ from conftest import FIXTURES, write_funds_yaml
 from fii_docs_watcher.clock import retention_window, today
 from fii_docs_watcher.config import Config
 from fii_docs_watcher.errors import WatcherError
-from fii_docs_watcher.history import parse, series, store, tickers
+from fii_docs_watcher.history import cards, parse, series, store, tickers
 from fii_docs_watcher.history.cards import FundLabel, card_filename
 from fii_docs_watcher.history.kinds import FilingKind, kind_of
 from fii_docs_watcher.history.store import Filing, HistoryRepo
@@ -63,6 +63,29 @@ def curated(document_id: int, kind: FilingKind, **extra) -> dict[str, list[dict]
     return parse.curate(parse.parse_tree(content), filing(document_id, kind, **extra))
 
 
+def _record_card(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Every section, KPI label and table header a card draws, in order."""
+    drawn: list[str] = []
+    section, kpi, table = cards._Card.section, cards._Card.kpi, cards._Card.table
+
+    def record_section(self, text):
+        drawn.append(text)
+        section(self, text)
+
+    def record_kpi(self, label, value):
+        drawn.append(f"{label}: {value}")
+        kpi(self, label, value)
+
+    def record_table(self, headers, rows, widths):
+        drawn.append(" | ".join(headers))
+        table(self, headers, rows, widths)
+
+    monkeypatch.setattr(cards._Card, "section", record_section)
+    monkeypatch.setattr(cards._Card, "kpi", record_kpi)
+    monkeypatch.setattr(cards._Card, "table", record_table)
+    return drawn
+
+
 class TestKinds:
     def test_the_type_is_matched_exactly_after_stripping(self) -> None:
         assert kind_of("Informe Mensal Estruturado ") is FilingKind.MONTHLY
@@ -99,6 +122,36 @@ class TestParserAcrossTheLayoutDrift:
         row = curated(1397433, FilingKind.DISTRIBUTION)["distributions"][0]
         assert row["amount"] == pytest.approx(1.10)
         assert row["payment_date"] == "2026-12-14"
+
+    def test_income_and_amortization_in_one_notice_stay_apart(self) -> None:
+        # RBIR11, June 2026: one Provento carrying both events.
+        rows = curated(1235530, FilingKind.DISTRIBUTION)["distributions"]
+        assert [(r["kind"], r["amortization_type"]) for r in rows] == [
+            ("Rendimento", None),
+            ("Amortizacao", "Parcial"),
+        ]
+        income, amortization = rows
+        assert income["amount"] == pytest.approx(0.47305955)
+        assert income["tax_exempt"] == 1
+        assert amortization["amount"] == pytest.approx(5.23349568)
+        assert amortization["payment_date"] == "2026-08-14"
+        assert amortization["tax_exempt"] is None
+        assert amortization["ticker"] == "RBIR11"
+
+    def test_the_pre_2023_distribution_layout(self) -> None:
+        # RBIR11, June 2022: no Provento wrapper, `ValorProventoCota`, the year
+        # apart from the period, and an empty `<Amortizacao tipo=""/>`.
+        root = parse.parse_tree((STRUCTURED / "320990.xml").read_bytes())
+        assert parse.unknown_sections(root, FilingKind.DISTRIBUTION) == []
+        rows = curated(320990, FilingKind.DISTRIBUTION)["distributions"]
+        assert len(rows) == 1
+        row = rows[0]
+        assert row["kind"] == "Rendimento"
+        assert row["amount"] == pytest.approx(0.24)
+        assert row["base_date"] == "2022-06-30"
+        assert row["reference_period"] == "1º Semestre 2022"
+        assert row["tax_exempt"] == 1
+        assert row["ticker"] is None and row["isin"] is None
 
     @pytest.mark.parametrize("document_id", [602253, 1382704])
     def test_both_quarterly_layouts_yield_properties(self, document_id: int) -> None:
@@ -159,6 +212,20 @@ class TestStore:
             store.connect(path)
         assert path.exists()
 
+    def test_a_version_1_database_gains_the_amortization_type(self, tmp_path: Path) -> None:
+        path = tmp_path / "history.sqlite"
+        store.connect(path).close()
+        raw = sqlite3.connect(path)
+        raw.execute("ALTER TABLE distributions DROP COLUMN amortization_type")
+        raw.execute("PRAGMA user_version = 1")
+        raw.commit()
+        raw.close()
+        connection = store.connect(path)
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(distributions)")}
+        assert "amortization_type" in columns
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == store.SCHEMA_VERSION
+        connection.close()
+
     def test_every_migration_step_is_shipped(self) -> None:
         assert set(store.MIGRATIONS) == set(range(2, store.SCHEMA_VERSION + 1))
 
@@ -190,6 +257,16 @@ class TestSeries:
         ] + [{"base_date": "2025-12-30", "amount": 9.0, "kind": "Rendimento"}]
         assert series.trailing_sum(rows, until="2026-12-01") == pytest.approx(12.0)
 
+    def test_trailing_sums_never_mix_income_and_amortization(self) -> None:
+        rows = [
+            {"base_date": "2026-06-30", "amount": 0.5, "kind": "Rendimento"},
+            {"base_date": "2026-06-30", "amount": 5.0, "kind": "Amortizacao"},
+        ]
+        assert series.trailing_sum(rows, until="2026-06-30") == pytest.approx(0.5)
+        assert series.trailing_sum(rows, until="2026-06-30", kind="Amortizacao") == (
+            pytest.approx(5.0)
+        )
+
 
 class TestCards:
     def test_the_card_name_mirrors_the_document_name(self) -> None:
@@ -197,6 +274,40 @@ class TestCards:
         name = card_filename(filing(1397433, FilingKind.DISTRIBUTION), label)
         assert name == "KNRI11_Rendimentos_1397433_V01.ficha.pdf"
         assert name.endswith(inbox.CARD_SUFFIX)
+
+    def test_an_amortization_card_says_so(
+        self, config: Config, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        drawn = _record_card(monkeypatch)
+        repo = HistoryRepo(store.connect(config.paths.history_file))
+        notice = filing(1235530, FilingKind.DISTRIBUTION, fundosnet_id=21117)
+        rows = curated(1235530, FilingKind.DISTRIBUTION, fundosnet_id=21117)["distributions"]
+        with store.transaction(repo.connection):
+            repo.insert_curated("distributions", rows)
+        assert [cards.event_title(r) for r in rows] == ["Rendimento", "Amortização parcial"]
+        label = FundLabel(ticker="RBIR11", description="RB CAPITAL", cnpj="34654935000140")
+        cards.render(repo, notice, label)
+        text = "\n".join(drawn)
+        assert "Amortização parcial - JUNHO" in text
+        assert "Tipo de amortização" in text
+        assert "Rendimento isento de IR" in text  # once, for the income event only
+        assert text.count("Rendimento isento de IR") == 1
+        assert "Amortizações dos últimos 12 meses" in text
+        assert "Últimas 12 amortizações" in text
+
+    def test_a_card_without_amortization_has_no_amortization_lines(
+        self, config: Config, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        drawn = _record_card(monkeypatch)
+        repo = HistoryRepo(store.connect(config.paths.history_file))
+        rows = curated(1397433, FilingKind.DISTRIBUTION)["distributions"]
+        with store.transaction(repo.connection):
+            repo.insert_curated("distributions", rows)
+        label = FundLabel(ticker="KNRI11", description="KINEA", cnpj="12005956000165")
+        cards.render(repo, filing(1397433, FilingKind.DISTRIBUTION), label)
+        text = "\n".join(drawn)
+        assert "Rendimentos dos últimos 12 meses" in text
+        assert "mortiza" not in text
 
 
 class TestTickers:

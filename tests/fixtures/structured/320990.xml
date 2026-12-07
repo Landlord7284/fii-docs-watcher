@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<DadosEconomicoFinanceiros xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<DadosGerais>
+		<NomeFundo>RB CAPITAL DES RESIDENCIAL IV FII</NomeFundo>
+		<CNPJFundo>31161410000148</CNPJFundo>
+		<NomeAdministrador>OLIVEIRA TRUST DTVM S.A.</NomeAdministrador>
+		<CNPJAdministrador>36113876000191</CNPJAdministrador>
+		<ResponsavelInformacao>OLIVEIRA TRUST DTVM S.A.</ResponsavelInformacao>
+		<TelefoneContato>(21) 3514-0000</TelefoneContato>
+		<CodISINCota>BRRBIRCTF007</CodISINCota>
+		<CodNegociacaoCota>RBIR11</CodNegociacaoCota>
+	</DadosGerais>
+	<InformeRendimentos>
+		<Rendimento>
+			<DataAprovacao>2022-06-30</DataAprovacao>
+			<DataBase>2022-06-30</DataBase>
+			<DataPagamento>2022-07-14</DataPagamento>
+			<ValorProventoCota>0.24</ValorProventoCota>
+			<PeriodoReferencia>1º Semestre</PeriodoReferencia>
+			<Ano>2022</Ano>
+			<RendimentoIsentoIR>true</RendimentoIsentoIR>
+		</Rendimento>
+		<Amortizacao tipo=""/>
+	</InformeRendimentos>
+</DadosEconomicoFinanceiros>

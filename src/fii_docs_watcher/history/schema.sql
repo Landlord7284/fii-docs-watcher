@@ -87,6 +87,7 @@ CREATE TABLE distributions (
     reference_period   TEXT,
     tax_exempt         INTEGER,            -- 1 / 0 / NULL
     approval_act       TEXT,
+    amortization_type  TEXT,               -- Amortizacao@tipo: Parcial | Total | NULL
     PRIMARY KEY (document_id, version, ordinal)
 );
 

@@ -42,14 +42,18 @@ log = logging.getLogger(__name__)
 
 # Bump whenever extraction changes. Every stored filing whose `parsed_version`
 # differs is re-parsed from its raw XML on the next sync.
-PARSER_VERSION = 2
+PARSER_VERSION = 3
 
 ROOT = "DadosEconomicoFinanceiros"
 
 # Body sections each kind is known to carry. Anything else under the body is
 # new to this parser: kept in `facts`, and logged so drift is noticed.
 KNOWN_SECTIONS: dict[FilingKind, tuple[str, frozenset[str]]] = {
-    FilingKind.DISTRIBUTION: ("InformeRendimentos", frozenset({"Provento"})),
+    # `Rendimento`/`Amortizacao` directly under the body are the pre-2023 layout.
+    FilingKind.DISTRIBUTION: (
+        "InformeRendimentos",
+        frozenset({"Provento", "Rendimento", "Amortizacao"}),
+    ),
     FilingKind.MONTHLY: (
         "InformeMensal",
         frozenset({"Cotistas", "Resumo", "InformacoesAtivo", "InformacoesPassivo"}),
@@ -294,39 +298,83 @@ def _month(text: str | None) -> str | None:
 # ------------------------------------------------------------------ curation
 
 
+_DISTRIBUTION_EVENTS = frozenset({"Rendimento", "Amortizacao"})
+
+
+def _distribution_events(root: Node) -> Iterator[tuple[Node, str | None, str | None]]:
+    """`(event, isin, ticker)` for every event of a distribution notice, in order.
+
+    Two layouts are measured (RBIR11, 2022 and 2023 onwards). The current one
+    wraps each security in a `<Provento>` carrying `CodISIN`/`CodNegociacao`,
+    with the events inside. The older one puts `<Rendimento>`/`<Amortizacao>`
+    straight under `<InformeRendimentos>` and names no security at all.
+    """
+    body = root.find("InformeRendimentos")
+    if body is None:
+        return
+    for node in body.children:
+        if node.tag == "Provento":
+            isin = _text(node, "CodISIN")
+            ticker = _text(node, "CodNegociacao")
+            for event in node.children:
+                if event.tag not in {"CodISIN", "CodNegociacao"}:
+                    yield event, isin, ticker
+        elif node.tag in _DISTRIBUTION_EVENTS:
+            yield node, None, None
+
+
+def _event_amount(event: Node) -> float | None:
+    # `ValorProvento` today, `ValorProventoCota` in the older layout; failing
+    # both, the first numeric `Valor*` rather than dropping the event.
+    for path in ("ValorProvento", "ValorProventoCota"):
+        amount = _number(event, path)
+        if amount is not None:
+            return amount
+    for child in event.children:
+        if child.tag.startswith("Valor") and _number(child) is not None:
+            return _number(child)
+    return None
+
+
+def _event_period(event: Node) -> str | None:
+    # The older layout splits the period from its year (`1º Semestre` + `Ano`).
+    period = _text(event, "PeriodoReferencia")
+    year = _text(event, "Ano")
+    if period and year and year not in period:
+        return f"{period} {year}"
+    return period or year
+
+
 def distributions(root: Node, filing: Filing) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for provento in root.findall("InformeRendimentos/Provento"):
-        isin = _text(provento, "CodISIN")
-        ticker = _text(provento, "CodNegociacao")
-        for event in provento.children:
-            if event.tag in {"CodISIN", "CodNegociacao"} or not event.children:
-                continue
-            amount = _number(event, "ValorProvento")
-            if amount is None:
-                # An amortisation may name its value differently; take the
-                # first numeric `Valor*` rather than dropping the event.
-                for child in event.children:
-                    if child.tag.startswith("Valor") and _number(child) is not None:
-                        amount = _number(child)
-                        break
-            rows.append(
-                {
-                    "document_id": filing.document_id,
-                    "version": filing.version,
-                    "ordinal": len(rows),
-                    "fundosnet_id": filing.fundosnet_id,
-                    "kind": event.tag,
-                    "isin": isin,
-                    "ticker": ticker,
-                    "base_date": _text(event, "DataBase"),
-                    "payment_date": _text(event, "DataPagamento"),
-                    "amount": amount,
-                    "reference_period": _text(event, "PeriodoReferencia"),
-                    "tax_exempt": _flag(_text(event, "RendimentoIsentoIR")),
-                    "approval_act": _text(event, "AtoSocietarioAprovacao"),
-                }
-            )
+    for event, isin, ticker in _distribution_events(root):
+        # An empty element is the form's way of saying "none": the older
+        # layout files `<Amortizacao tipo=""/>` on every notice without one.
+        if not event.children:
+            continue
+        amortization_type = (
+            (event.attrs.get("tipo") or "").strip() or None
+            if event.tag == "Amortizacao"
+            else None
+        )
+        rows.append(
+            {
+                "document_id": filing.document_id,
+                "version": filing.version,
+                "ordinal": len(rows),
+                "fundosnet_id": filing.fundosnet_id,
+                "kind": event.tag,
+                "amortization_type": amortization_type,
+                "isin": isin,
+                "ticker": ticker,
+                "base_date": _text(event, "DataBase"),
+                "payment_date": _text(event, "DataPagamento"),
+                "amount": _event_amount(event),
+                "reference_period": _event_period(event),
+                "tax_exempt": _flag(_text(event, "RendimentoIsentoIR")),
+                "approval_act": _text(event, "AtoSocietarioAprovacao"),
+            }
+        )
     return rows
 
 

@@ -189,17 +189,33 @@ def _provento(value: float | None) -> str:
     return "R$ " + (text + "0" * (2 - decimals) if decimals < 2 else text)
 
 
+INCOME = "Rendimento"
+AMORTIZATION = "Amortizacao"
+
+
+def event_title(row: dict) -> str:
+    """`Rendimento`, `Amortização parcial`; an unknown element keeps its own name."""
+    if row["kind"] == AMORTIZATION:
+        kind = row.get("amortization_type")
+        return f"Amortização {kind.lower()}" if kind else "Amortização"
+    return row["kind"]
+
+
 def _distribution(pdf: _Card, repo: HistoryRepo, filing: Filing) -> None:
     rows = series.distributions(repo, filing.fundosnet_id)
     own = [r for r in rows if r["document_id"] == filing.document_id]
     for row in own:
-        pdf.section(f"{row['kind']} {row['reference_period'] or ''}".strip())
+        pdf.section(f"{event_title(row)} - {row['reference_period'] or ''}".strip(" -"))
         pdf.kpi("Valor do provento (R$/unidade)", _provento(row["amount"]))
         pdf.kpi('Data-base (último dia "com")', fmt.date_br(row["base_date"]))
         pdf.kpi("Data do pagamento", fmt.date_br(row["payment_date"]))
         pdf.kpi("Período de referência", row["reference_period"] or fmt.DASH)
-        exempt = {1: "Sim", 0: "Não"}.get(row["tax_exempt"], fmt.DASH)
-        pdf.kpi("Rendimento isento de IR", exempt)
+        if row["kind"] == AMORTIZATION:
+            # Capital returned, not income: the form carries no tax line for it.
+            pdf.kpi("Tipo de amortização", row.get("amortization_type") or fmt.DASH)
+        else:
+            exempt = {1: "Sim", 0: "Não"}.get(row["tax_exempt"], fmt.DASH)
+            pdf.kpi("Rendimento isento de IR", exempt)
         if row["ticker"] or row["isin"]:
             pdf.kpi(
                 "Código de negociação / ISIN",
@@ -207,10 +223,21 @@ def _distribution(pdf: _Card, repo: HistoryRepo, filing: Filing) -> None:
             )
         if row["approval_act"]:
             pdf.kpi("Ato societário de aprovação", row["approval_act"])
-    until = own[0]["base_date"] if own else None
-    pdf.kpi("Soma dos últimos 12 meses", fmt.money(series.trailing_sum(rows, until=until)))
 
-    recent = [r for r in rows if r["kind"] == "Rendimento"][-12:]
+    until = own[0]["base_date"] if own else None
+    amortized = any(r["kind"] == AMORTIZATION for r in rows)
+    pdf.ln(2)
+    pdf.kpi(
+        "Rendimentos dos últimos 12 meses",
+        fmt.money(series.trailing_sum(rows, until=until, kind=INCOME)),
+    )
+    if amortized:
+        pdf.kpi(
+            "Amortizações dos últimos 12 meses",
+            fmt.money(series.trailing_sum(rows, until=until, kind=AMORTIZATION)),
+        )
+
+    recent = [r for r in rows if r["kind"] == INCOME][-12:]
     if recent:
         pdf.section("Últimos 12 rendimentos")
         pdf.table(
@@ -225,6 +252,26 @@ def _distribution(pdf: _Card, repo: HistoryRepo, filing: Filing) -> None:
                 for r in reversed(recent)
             ],
             [35, 35, 35, 77],
+        )
+
+    # Kept apart from income on purpose: summed with it, capital handed back
+    # would read as yield.
+    amortizations = [r for r in rows if r["kind"] == AMORTIZATION][-12:]
+    if amortizations:
+        pdf.section("Últimas 12 amortizações")
+        pdf.table(
+            ["Data-base", "Pagamento", "Valor (R$/unidade)", "Tipo", "Período de referência"],
+            [
+                [
+                    fmt.date_br(r["base_date"]),
+                    fmt.date_br(r["payment_date"]),
+                    _provento(r["amount"]),
+                    r.get("amortization_type") or "",
+                    r["reference_period"] or "",
+                ]
+                for r in reversed(amortizations)
+            ],
+            [30, 30, 32, 25, 65],
         )
 
 

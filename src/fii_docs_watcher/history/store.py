@@ -32,12 +32,15 @@ from .kinds import FilingKind
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 _SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
-# target version -> SQL that brings version (target - 1) to it. Empty today;
-# the first schema change adds entry 2. Never edit a shipped entry.
-MIGRATIONS: dict[int, str] = {}
+# target version -> SQL that brings version (target - 1) to it. Never edit a
+# shipped entry. A new curated column needs no backfill here: bumping
+# `PARSER_VERSION` alongside it re-derives every curated row from raw XML.
+MIGRATIONS: dict[int, str] = {
+    2: "ALTER TABLE distributions ADD COLUMN amortization_type TEXT;",
+}
 
 # Curated tables, in the order they are cleared. Every one is keyed on
 # (document_id, version) and holds rows for live filings only.

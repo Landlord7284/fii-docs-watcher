@@ -59,11 +59,18 @@ def shift_month(period: str | None, months: int) -> str | None:
     return f"{index // 12:04d}-{index % 12 + 1:02d}"
 
 
-def trailing_sum(rows: list[dict[str, Any]], *, until: str | None, months: int = 12) -> float:
-    """Sum of distribution amounts with a base date in the `months` up to `until`.
+def trailing_sum(
+    rows: list[dict[str, Any]],
+    *,
+    until: str | None,
+    months: int = 12,
+    kind: str = "Rendimento",
+) -> float:
+    """Sum of one kind of distribution with a base date in the `months` up to `until`.
 
     Counts by calendar month of the base date, so twelve monthly payments sum
-    to twelve whatever day of the month each fell on.
+    to twelve whatever day of the month each fell on. Income and amortisation
+    are never added together: one is yield, the other is capital returned.
     """
     if not until:
         return 0.0
@@ -72,7 +79,7 @@ def trailing_sum(rows: list[dict[str, Any]], *, until: str | None, months: int =
     total = 0.0
     for row in rows:
         base = row.get("base_date")
-        if not base or row.get("amount") is None or row.get("kind") != "Rendimento":
+        if not base or row.get("amount") is None or row.get("kind") != kind:
             continue
         index = int(base[:4]) * 12 + int(base[5:7]) - 1
         if start_index <= index <= year * 12 + month - 1:

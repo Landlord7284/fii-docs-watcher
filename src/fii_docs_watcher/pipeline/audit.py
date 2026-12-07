@@ -10,7 +10,10 @@ stale, or the source changed behaviour.
 mode the per-entity design exists to eliminate -- it breaks on renames, on name
 collisions between entities, and on classes carrying their own names. Using it
 to file a document would reintroduce that failure through the back door. So this
-raises an alert asking a human to revalidate the scope, and nothing else.
+raises an alert, and nothing else. The daily sweep already resolves a class the
+CVM registry lists but the scope does not monitor (`resolver.extend_scope`), so a
+hit that persists points at a stale id, a class the registry does not know yet,
+or a changed source -- each of which needs a person.
 
 The monitor's discovery gate (`discover.run_monitor`) reads the same listing
 and folds the same names, but for a different verdict: a match there decides
@@ -72,10 +75,16 @@ def run(
     config: AuditConfig,
     *,
     reference: date | None = None,
+    force: bool = False,
 ) -> AuditReport:
-    """Scan the global listing and report documents the per-entity pass missed."""
+    """Scan the global listing and report documents the per-entity pass missed.
+
+    `force` ignores the configured cadence: someone who runs the audit by hand
+    is asking for it now, and on a weekly cadence a Tuesday would otherwise do
+    nothing and say so.
+    """
     report = AuditReport()
-    if not should_run(config, repo, reference):
+    if not force and not should_run(config, repo, reference):
         return report
 
     day = reference or today()
@@ -137,8 +146,9 @@ def run(
             message = (
                 f"document {row.document_id} v{row.version} names {row.fund_description!r}, "
                 f"which matches monitored scope {scope.label}, but no per-entity query captured "
-                "it. Revalidate the scope: a new class may exist, or a stored fundosnet_id may "
-                "be stale."
+                "it. The sweep already adds classes the CVM registry lists, so either a stored "
+                "fundosnet_id is stale -- delete that entity from funds.yaml and the next sweep "
+                "resolves it again -- or the class is not in the registry yet."
             )
             report.unmatched.append(message)
             log.error(

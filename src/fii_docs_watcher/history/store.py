@@ -489,6 +489,11 @@ class HistoryRepo:
             "SELECT * FROM sync_state WHERE fundosnet_id = ?", (fundosnet_id,)
         ).fetchone()
 
+    def last_synced_at(self) -> str | None:
+        """When any fund was last synced: the newest sync, across the history."""
+        row = self.connection.execute("SELECT MAX(last_synced_at) FROM sync_state").fetchone()
+        return row[0] if row else None
+
     def save_sync_state(
         self, fundosnet_id: int, *, oldest_date: str, last_delivery_date: str | None
     ) -> None:

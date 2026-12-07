@@ -163,3 +163,28 @@ def test_an_unresolved_scope_still_alerts_on_a_name_match(monkeypatch) -> None:
     )
 
     assert len(report.unmatched) == 1
+
+
+def test_a_manual_audit_ignores_the_cadence(monkeypatch) -> None:
+    """`audit` by hand on a weekly cadence's Tuesday must scan, not say it is disabled."""
+    scanned: list[int] = []
+
+    def record_scan(_client, **kwargs):
+        scanned.append(kwargs["fund_type"])
+        return ScanResult(rows=[], records_filtered=0)
+
+    scope = Scope(
+        cnpj="08431747000106",
+        legal_name="Test Fund",
+        entities=[Entity(cnpj="08431747000106", fundosnet_id=1)],
+    )
+    monkeypatch.setattr(audit, "scan", record_scan)
+    tuesday = date(2026, 8, 25)
+    weekly = AuditConfig(frequency="weekly")
+
+    client, repo = object(), _Repo()
+    skipped = audit.run(client, repo, [scope], weekly, reference=tuesday)  # type: ignore[arg-type]
+    forced = audit.run(client, repo, [scope], weekly, reference=tuesday, force=True)  # type: ignore[arg-type]
+
+    assert (skipped.ran, forced.ran) == (False, True)
+    assert scanned == [1]

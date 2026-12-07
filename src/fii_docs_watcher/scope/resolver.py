@@ -53,6 +53,7 @@ from ..fnet.client import FnetClient
 from ..fnet.funds import FundCandidate
 from ..fnet.listing import FUND_TYPE_FII, probe
 from ..text import fold_name
+from .cnpj import normalize
 from .models import Entity, ExpansionState, Scope, ScopeMode
 
 log = logging.getLogger(__name__)
@@ -390,3 +391,82 @@ def resolve_scope(
         },
     )
     return scope
+
+
+def _registry_targets(snapshot: RegistrySnapshot, scope: Scope) -> list[RegistryEntity]:
+    """What the registry says this scope should be monitoring today."""
+    cnpj = scope.normalized_cnpj
+    if cnpj is None:
+        return []
+    anchor, entities = snapshot.expand(cnpj)
+    if anchor is None:
+        return []
+    if scope.mode is ScopeMode.THIS_ENTITY_ONLY:
+        return [snapshot.lookup(cnpj) or anchor]
+    return entities
+
+
+def missing_entities(snapshot: RegistrySnapshot, scope: Scope) -> list[RegistryEntity]:
+    """Registry entities of an already-resolved scope that it does not monitor.
+
+    Pure and local: the snapshot is a cached file. A non-empty answer means a
+    class was created under the fund after it was resolved, an earlier
+    resolution of one of its entities failed, or a person deleted an entity from
+    funds.yaml to have it resolved again (the remedy for a stale Fundos.NET id).
+    """
+    present = {entity.normalized_cnpj for entity in scope.entities}
+    return [
+        entity
+        for entity in _registry_targets(snapshot, scope)
+        if normalize(entity.cnpj) not in present
+    ]
+
+
+def extend_scope(client: FnetClient, snapshot: RegistrySnapshot, scope: Scope) -> list[Entity]:
+    """Resolve only the entities a resolved scope is missing, and append them.
+
+    Re-resolving the whole scope would spend a name search and a confirmation on
+    every entity it already monitors; this spends them on the missing ones only.
+    An entity whose id is already monitored under a different identity is
+    refused, exactly as `resolve_scope` refuses one id for two entities. Returns
+    what was added; the scope is complete when nothing is left missing.
+    """
+    missing = missing_entities(snapshot, scope)
+    if not missing:
+        return []
+
+    log.info(
+        "scope has registry entities it does not monitor; resolving them",
+        extra={"scope": scope.label, "missing": [entity.cnpj for entity in missing]},
+    )
+    resolved, failures = _resolve_registry_entities(client, missing)
+    taken = {entity.fundosnet_id: entity for entity in scope.entities}
+    added: list[Entity] = []
+    for entity in resolved:
+        prior = taken.get(entity.fundosnet_id)
+        if prior is not None:
+            failures += 1
+            log.error(
+                "a new entity resolved to a Fundos.NET id the scope already monitors; dropping it",
+                extra={
+                    "fundosnet_id": entity.fundosnet_id,
+                    "monitored_cnpj": prior.cnpj,
+                    "new_cnpj": entity.cnpj,
+                },
+            )
+            continue
+        taken[entity.fundosnet_id] = entity
+        added.append(entity)
+
+    scope.entities.extend(added)
+    scope.expansion = ExpansionState.PARTIAL if failures else ExpansionState.COMPLETE
+    if added:
+        log.info(
+            "scope extended",
+            extra={
+                "scope": scope.label,
+                "added": [entity.fundosnet_id for entity in added],
+                "expansion": scope.expansion.value,
+            },
+        )
+    return added

@@ -15,9 +15,11 @@ waiting to happen.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import logging
 import shutil
 import sys
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -33,18 +35,21 @@ from .cvm.registry import (
 )
 from .errors import ConfigError, LockHeldError, WatcherError
 from .fnet.client import FnetClient
+from .lock import ProcessLock
 from .logging_setup import configure
 from .manifest.db import connect
 from .manifest.repo import ManifestRepo
-from .run import ExitCode, RunReport, execute
+from .run import ExitCode, RunReport, execute, prepare_roots
 from .scope.cnpj import format_masked, is_valid, normalize
 from .scope.models import Scope, ScopeMode
-from .scope.resolver import resolve_scope
 from .scope.yaml_store import FundsFile
 from .text import fold_name
 
 if TYPE_CHECKING:
     from .history.job import HistoryReport
+    from .history.store import HistoryRepo
+
+Handler = Callable[[Config, argparse.Namespace], int]
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +83,33 @@ Exit codes:
 
 Full reference: USAGE.md
 """
+
+
+def _add_command(
+    sub: argparse._SubParsersAction,
+    common: argparse.ArgumentParser,
+    name: str,
+    help_text: str,
+    *,
+    handler: Handler | None = None,
+    description: str = "",
+    epilog: str = "",
+) -> argparse.ArgumentParser:
+    # `help` is the one-liner in the command list; `description` is what
+    # `<command> --help` shows. Without the second, each subcommand's own help
+    # page is a bare usage line. A command with subcommands of its own has no
+    # handler: argparse requires one of them, and each sets its own.
+    parser = sub.add_parser(
+        name,
+        help=help_text,
+        description=description or help_text,
+        epilog=epilog,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        parents=[common],
+    )
+    if handler is not None:
+        parser.set_defaults(handler=handler)
+    return parser
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -116,30 +148,20 @@ def build_parser() -> argparse.ArgumentParser:
     # before the subcommand. The fallback is applied after parsing instead.
     sub = parser.add_subparsers(dest="command", required=True)
 
-    def add_command(
-        name: str, help_text: str, description: str = "", epilog: str = ""
-    ) -> argparse.ArgumentParser:
-        # `help` is the one-liner in the command list; `description` is what
-        # `<command> --help` shows. Without the second, each subcommand's own
-        # help page is a bare usage line.
-        return sub.add_parser(
-            name,
-            help=help_text,
-            description=description or help_text,
-            epilog=epilog,
-            formatter_class=argparse.RawDescriptionHelpFormatter,
-            parents=[common],
-        )
+    def add_command(name: str, help_text: str, **kwargs) -> argparse.ArgumentParser:
+        return _add_command(sub, common, name, help_text, **kwargs)
 
     run_cmd = add_command(
         "run",
         "run the pipeline once (the canonical mode)",
+        handler=cmd_run,
         description=(
             "Run the whole pipeline once and exit. This is the only command a scheduler\n"
             "needs; everything else is for setting up and inspecting.\n\n"
             "In order: reconcile anything a previous run left half-done, refresh the CVM\n"
-            "registry snapshot, resolve any scope that needs it, query the discovery\n"
-            "window per entity, download what is new, delete any version a re-filing has\n"
+            "registry snapshot, resolve any fund that needs it (and any new share class\n"
+            "the registry lists for one already resolved), query the discovery window per\n"
+            "entity, download what is new, delete any version a re-filing has\n"
             "replaced, write the inbox index, purge past the frontier, then run the global\n"
             "audit. Then, once the documents are done, bring the structured filings'\n"
             "history up to date (`history sync`), unless [history].enabled is false.\n\n"
@@ -148,7 +170,8 @@ def build_parser() -> argparse.ArgumentParser:
             "reads the listing newest-first over [discovery].monitor_days, stops at what a\n"
             "cursor already accounted for, and queries per entity only the funds that\n"
             "actually filed -- so a firing costs about one request however long the watch\n"
-            "list is. It also skips the global audit and the structured filings.\n"
+            "list is. It also skips new share classes, the global audit and the\n"
+            "structured filings.\n"
             "Everything else is the same in both.\n\n"
             "Safe to run as often as you like: rediscovering a document updates its status\n"
             "and never downloads it again."
@@ -169,13 +192,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     run_cmd.add_argument(
-        "--dry-run", action="store_true", help="resolve scopes and stop before discovery"
+        "--dry-run",
+        action="store_true",
+        help="resolve the funds that need it, then stop before discovery",
     )
-    run_cmd.add_argument("--skip-audit", action="store_true", help="skip the global audit scan")
 
     add_cmd = add_command(
         "add",
         "register a fund to monitor",
+        handler=cmd_add,
         description=(
             "Register a fund by CNPJ, or search for one by name and pick from the matches.\n\n"
             "You give one CNPJ; the robot works out the rest. Since RCVM 175 a fund's\n"
@@ -201,6 +226,7 @@ def build_parser() -> argparse.ArgumentParser:
     list_cmd = add_command(
         "list",
         "show registered funds, optionally narrowed by a search term",
+        handler=cmd_list,
         description=(
             "List registered funds with their resolved entities.\n\n"
             "With a QUERY, only matching funds are shown. The search covers the ticker, the\n"
@@ -217,6 +243,7 @@ def build_parser() -> argparse.ArgumentParser:
     rm_cmd = add_command(
         "rm",
         "stop following a fund and remove it from the watch list",
+        handler=cmd_rm,
         description=(
             "Remove a fund from the watch list, so it is no longer queried.\n\n"
             "Documents already in the archive stay where they are by default and age out\n"
@@ -245,6 +272,7 @@ def build_parser() -> argparse.ArgumentParser:
     ticker_cmd = add_command(
         "ticker",
         "set or clear the ticker on an already-registered fund",
+        handler=cmd_ticker,
         description=(
             "Attach a B3 ticker to a fund you already registered.\n\n"
             "The ticker is your annotation, used as the prefix of downloaded filenames.\n"
@@ -264,31 +292,23 @@ def build_parser() -> argparse.ArgumentParser:
     ticker_cmd.add_argument("--set", metavar="TICKER", help="set this ticker without prompting")
     ticker_cmd.add_argument("--clear", action="store_true", help="remove the ticker")
 
-    resolve_cmd = add_command(
-        "resolve",
-        "re-resolve scopes against the current sources",
-        description=(
-            "Re-run the CNPJ -> entities -> Fundos.NET id resolution and write the result\n"
-            "back to funds.yaml. Refreshes the CVM registry first.\n\n"
-            "Useful after a fund is renamed, after a new share class is created, or when the\n"
-            "audit reports a document that per-entity discovery did not capture."
-        ),
-    )
-    resolve_cmd.add_argument("--all", action="store_true", help="re-resolve even resolved scopes")
-
     add_command(
         "reconcile",
         "heal intermediate states and sweep stale staging files",
+        handler=cmd_reconcile,
         description=(
             "Settle anything an interrupted run left behind, then remove orphaned .part\n"
             "files. `run` does this automatically at startup; this exposes it on its own.\n\n"
             "A file whose bytes still validate is adopted into the archive rather than\n"
-            "downloaded again; one that is missing or corrupt goes back into the queue."
+            "downloaded again; one that is missing or corrupt goes back into the queue.\n\n"
+            "Refused while a run is in progress: a document it is downloading looks exactly\n"
+            "like one a crash left behind."
         ),
     )
     add_command(
         "purge",
         "apply the retention frontier now",
+        handler=cmd_purge,
         description=(
             "Delete date directories older than today - (N - 1), where N is\n"
             "[retention].days. `run` does this at the end of every run.\n\n"
@@ -299,26 +319,32 @@ def build_parser() -> argparse.ArgumentParser:
     add_command(
         "audit",
         "run the global-listing cross-check now",
+        handler=cmd_audit,
         description=(
             "Scan the global listing and report documents whose fund name matches a\n"
-            "monitored scope but which per-entity discovery did not capture.\n\n"
+            "monitored scope but which per-entity discovery did not capture. Runs whatever\n"
+            "[audit].frequency says: that setting is the sweep's cadence, not this command's.\n\n"
             "Detective only. It never files a document -- routing by name is precisely the\n"
             "silent failure this design exists to avoid -- and never fails the job. A hit\n"
-            "means a scope needs revalidating: a new class, or a stale Fundos.NET id."
+            "the sweep's own class check did not explain is usually a stale Fundos.NET id."
         ),
     )
     add_command(
         "status",
-        "summarise the manifest",
+        "summarise the archive and the structured filings",
+        handler=cmd_status,
         description=(
             "Show the retention window, document counts by state, and any entity whose last\n"
             "complete scan predates the retention frontier (documents in such a gap were\n"
-            "published and purged without ever being seen, and cannot be recovered)."
+            "published and purged without ever being seen, and cannot be recovered).\n"
+            "Then what the structured-filing history holds, per filing type; `history status`\n"
+            "breaks it down per fund."
         ),
     )
     add_command(
         "doctor",
         "check the environment before a first run",
+        handler=cmd_doctor,
         description=(
             "Verify everything a run depends on: which config file was resolved, both roots\n"
             "writable, staging on the same filesystem as the archive (or `rename` would not\n"
@@ -331,7 +357,7 @@ def build_parser() -> argparse.ArgumentParser:
         "history",
         "structured filings: permanent history, daily cards, evolutionary reports",
         description=(
-            "Pipeline B. Keeps a permanent per-fund history of the four structured\n"
+            "Keeps a permanent per-fund history of the four structured\n"
             "filings -- Rendimentos e Amortizacoes, Informe Mensal, Trimestral and Anual\n"
             "Estruturado -- read from their Fundos.NET XML.\n\n"
             "`history sync` downloads what is new, newest first, and writes a readable PDF\n"
@@ -351,17 +377,18 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     history_sub = history_cmd.add_subparsers(dest="history_command", required=True)
-    history_sync = history_sub.add_parser(
+    history_sync = _add_command(
+        history_sub,
+        common,
         "sync",
-        help="download new filings, write cards and reports",
+        "download new filings, write cards and reports",
+        handler=cmd_history_sync,
         description=(
             "Bring the history up to date. The first sync of a fund backfills its whole\n"
             "depth; later ones rescan the last [history].revalidate_months, which also\n"
             "catches re-filings and filings the source withdrew. Resumable: an interrupted\n"
             "sync picks up where it stopped."
         ),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        parents=[common],
     )
     history_sync.add_argument(
         "--max-downloads",
@@ -369,13 +396,27 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="N",
         help="download at most N filings this time; the rest wait for the next sync",
     )
-    history_sub.add_parser(
+    _add_command(
+        history_sub,
+        common,
         "report",
-        help="regenerate the evolution reports from what is stored",
-        parents=[common],
+        "regenerate the evolution reports from what is stored",
+        handler=cmd_history_report,
+        description=(
+            "Rewrite every fund's evolution PDF and the all-funds CSVs under _reports/ from\n"
+            "the stored filings. Never touches the network."
+        ),
     )
-    history_sub.add_parser(
-        "status", help="what the history holds, per fund and filing type", parents=[common]
+    _add_command(
+        history_sub,
+        common,
+        "status",
+        "what the history holds, per fund and filing type",
+        handler=cmd_history_status,
+        description=(
+            "Per fund: how far back the history reaches, when it was last synced, and how\n"
+            "many filings of each type are stored, waiting to download, or retired."
+        ),
     )
 
     return parser
@@ -413,13 +454,81 @@ def _with_debug(config: Config) -> Config:
     return replace(config, logging=replace(config.logging, level="DEBUG"))
 
 
+# ---------------------------------------------------------------------- helpers
+
+
+@contextlib.contextmanager
+def _manifest(config: Config, *, exclusive: bool = False) -> Iterator[ManifestRepo]:
+    """The manifest, open for the length of a `with` block.
+
+    `exclusive` also holds the run lock, for a command that changes the manifest
+    or the archive. Without it such a change races a run in progress: a document
+    being downloaded looks exactly like one a crash left behind, and a held lock
+    is the only thing that tells them apart. A busy lock surfaces as exit 3.
+    """
+    with contextlib.ExitStack() as stack:
+        if exclusive:
+            stack.enter_context(ProcessLock(config.paths.lock_file))
+        connection = connect(config.paths.manifest_file)
+        stack.callback(connection.close)
+        yield ManifestRepo(connection)
+
+
+@contextlib.contextmanager
+def _history(config: Config) -> Iterator[HistoryRepo]:
+    """The structured-filing history, open for reading."""
+    from .history import store
+
+    connection = store.connect(config.paths.history_file)
+    try:
+        yield store.HistoryRepo(connection)
+    finally:
+        connection.close()
+
+
+def _registered(config: Config) -> tuple[FundsFile, list[Scope]]:
+    """The watch list, saying so when it is empty; the caller then has nothing to do."""
+    funds_file = FundsFile.load(config.paths.funds_file)
+    scopes = funds_file.scopes()
+    if not scopes:
+        print("No funds registered. Add one with `fii-docs-watcher add --cnpj ...`.")
+    return funds_file, scopes
+
+
+def _pick(heading: str, lines: list[str], prompt: str) -> int | None:
+    """Ask a person to choose one of `lines` by number; None when nobody chose.
+
+    Refuses rather than blocks without a terminal: a scheduled invocation must
+    never wait on input that cannot come.
+    """
+    print(f"\n{heading}\n")
+    for position, line in enumerate(lines, start=1):
+        print(f"  {position:2}. {line}")
+
+    if not sys.stdin.isatty():
+        print(
+            "\nerror: there is no terminal to choose on; narrow the search term",
+            file=sys.stderr,
+        )
+        return None
+    try:
+        raw = input(f"\n{prompt} (blank to cancel): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print("\nCancelled.", file=sys.stderr)
+        return None
+    if not raw:
+        return None
+    if not raw.isdigit() or not 1 <= int(raw) <= len(lines):
+        print(f"error: {raw!r} is not one of the listed numbers", file=sys.stderr)
+        return None
+    return int(raw) - 1
+
+
 # --------------------------------------------------------------------- commands
 
 
 def cmd_run(config: Config, args: argparse.Namespace) -> int:
-    report = execute(
-        config, monitor=args.monitor, skip_audit=args.skip_audit, dry_run=args.dry_run
-    )
+    report = execute(config, monitor=args.monitor, dry_run=args.dry_run)
     _print_summary(report)
     code = report.exit_code
 
@@ -539,7 +648,7 @@ def cmd_add(config: Config, args: argparse.Namespace) -> int:
         print(f"  {len(pending)} entities to monitor:")
         for entity in pending:
             print(f"    {format_masked(entity.cnpj)}  {entity.kind:<5}  {entity.legal_name[:60]}")
-    print("  Fundos.NET ids are resolved by the next run, or now with `resolve`.")
+    print("  Fundos.NET ids are resolved by the next run; `run --dry-run` does only that.")
     return ExitCode.OK
 
 
@@ -589,27 +698,16 @@ def _choose_by_name(snapshot: RegistrySnapshot, term: str) -> str | None:
         print(f"No FII fund or class matched {term!r} in the CVM registry.", file=sys.stderr)
         return None
 
-    print(f"\n{len(matches)} match(es) for {term!r}:\n")
-    for position, entity in enumerate(matches, start=1):
-        state = "" if entity.active else f"  [{entity.situation}]"
-        print(
-            f"  {position:2}. {format_masked(entity.cnpj)}  {entity.kind:<5} "
-            f"{entity.legal_name[:66]}{state}"
-        )
-
-    try:
-        raw = input("\nNumber to register (blank to cancel): ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print("\nCancelled.", file=sys.stderr)
+    lines = [
+        f"{format_masked(entity.cnpj)}  {entity.kind:<5} {entity.legal_name[:66]}"
+        + ("" if entity.active else f"  [{entity.situation}]")
+        for entity in matches
+    ]
+    index = _pick(f"{len(matches)} match(es) for {term!r}:", lines, "Number to register")
+    if index is None:
         return None
 
-    if not raw:
-        return None
-    if not raw.isdigit() or not 1 <= int(raw) <= len(matches):
-        print(f"error: {raw!r} is not one of the listed numbers", file=sys.stderr)
-        return None
-
-    chosen = matches[int(raw) - 1]
+    chosen = matches[index]
     print(f"\nSelected {chosen.legal_name}")
     return chosen.cnpj
 
@@ -772,10 +870,8 @@ def _render_table(rows: list[dict[str, str]], columns: list[_Column], width: int
 
 
 def cmd_list(config: Config, args: argparse.Namespace) -> int:
-    funds_file = FundsFile.load(config.paths.funds_file)
-    all_scopes = funds_file.scopes()
+    _, all_scopes = _registered(config)
     if not all_scopes:
-        print("No scopes configured. Add one with `fii-docs-watcher add --cnpj ...`.")
         return ExitCode.OK
 
     query = getattr(args, "query", None) or ""
@@ -813,40 +909,19 @@ def _select_scope(scopes: list[Scope], query: str) -> Scope | None:
     if len(matches) == 1:
         return matches[0]
 
-    print(f"\n{len(matches)} registered funds match {query!r}:\n")
-    for position, scope in enumerate(matches, start=1):
-        current = f"  ticker={scope.ticker}" if scope.ticker else ""
-        print(
-            f"  {position:2}. {format_masked(scope.cnpj)}  "
-            f"{(scope.legal_name or '(unresolved)')[:58]}{current}"
-        )
-
-    if not sys.stdin.isatty():
-        print(
-            "\nerror: several funds match and there is no terminal to ask on; "
-            "narrow the search term",
-            file=sys.stderr,
-        )
-        return None
-    try:
-        raw = input("\nNumber (blank to cancel): ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print("\nCancelled.", file=sys.stderr)
-        return None
-    if not raw:
-        return None
-    if not raw.isdigit() or not 1 <= int(raw) <= len(matches):
-        print(f"error: {raw!r} is not one of the listed numbers", file=sys.stderr)
-        return None
-    return matches[int(raw) - 1]
+    lines = [
+        f"{format_masked(scope.cnpj)}  {(scope.legal_name or '(unresolved)')[:58]}"
+        + (f"  ticker={scope.ticker}" if scope.ticker else "")
+        for scope in matches
+    ]
+    index = _pick(f"{len(matches)} registered funds match {query!r}:", lines, "Number")
+    return None if index is None else matches[index]
 
 
 def cmd_ticker(config: Config, args: argparse.Namespace) -> int:
     """Set or clear the ticker on an already-registered fund."""
-    funds_file = FundsFile.load(config.paths.funds_file)
-    scopes = funds_file.scopes()
+    funds_file, scopes = _registered(config)
     if not scopes:
-        print("No scopes configured. Add one with `fii-docs-watcher add --cnpj ...`.")
         return ExitCode.OK
 
     scope = _select_scope(scopes, args.query)
@@ -891,10 +966,8 @@ def cmd_ticker(config: Config, args: argparse.Namespace) -> int:
 
 def cmd_rm(config: Config, args: argparse.Namespace) -> int:
     """Stop following a fund: remove it from the watch list."""
-    funds_file = FundsFile.load(config.paths.funds_file)
-    scopes = funds_file.scopes()
+    funds_file, scopes = _registered(config)
     if not scopes:
-        print("No scopes configured; nothing to remove.")
         return ExitCode.OK
 
     scope = _select_scope(scopes, args.query)
@@ -910,35 +983,30 @@ def cmd_rm(config: Config, args: argparse.Namespace) -> int:
     # Say what will happen to the documents before asking, because "remove the
     # fund" and "delete its files" are different things and only one of them is
     # reversible.
-    connection = connect(config.paths.manifest_file)
-    try:
-        repo = ManifestRepo(connection)
-        on_disk = repo.available_for_entities(entity_ids)
-        print(f"  {len(on_disk)} document(s) currently in the archive")
-        if args.delete_documents:
-            print("  those files WILL BE DELETED (--delete-documents)")
-        else:
-            print(
-                f"  those files stay and age out normally within "
-                f"{config.retention.days} day(s)"
-            )
+    with _manifest(config) as repo:
+        on_disk = len(repo.available_for_entities(entity_ids))
+    print(f"  {on_disk} document(s) currently in the archive")
+    if args.delete_documents:
+        print("  those files WILL BE DELETED (--delete-documents)")
+    else:
+        print(f"  those files stay and age out normally within {config.retention.days} day(s)")
 
-        if not args.yes:
-            if not sys.stdin.isatty():
-                print(
-                    "\nerror: refusing to remove without confirmation; pass --yes",
-                    file=sys.stderr,
-                )
-                return ExitCode.CONFIG
-            try:
-                answer = input("\nStop following this fund? [y/N] ").strip().lower()
-            except (EOFError, KeyboardInterrupt):
-                print("\nCancelled.", file=sys.stderr)
-                return ExitCode.OK
-            if answer not in {"y", "yes"}:
-                print("Cancelled.")
-                return ExitCode.OK
+    if not args.yes:
+        if not sys.stdin.isatty():
+            print("\nerror: refusing to remove without confirmation; pass --yes", file=sys.stderr)
+            return ExitCode.CONFIG
+        try:
+            answer = input("\nStop following this fund? [y/N] ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print("\nCancelled.", file=sys.stderr)
+            return ExitCode.OK
+        if answer not in {"y", "yes"}:
+            print("Cancelled.")
+            return ExitCode.OK
 
+    # Exclusive only from here: holding the lock through the question above
+    # would make a scheduled run fail for as long as a person takes to answer.
+    with _manifest(config, exclusive=True) as repo:
         if not funds_file.remove_scope(scope):
             print("error: the entry disappeared before it could be removed", file=sys.stderr)
             return ExitCode.PARTIAL
@@ -952,10 +1020,11 @@ def cmd_rm(config: Config, args: argparse.Namespace) -> int:
         repo.forget_entities(entity_ids)
 
         removed_files = 0
-        if args.delete_documents and on_disk:
-            removed_files = _delete_documents(config, repo, on_disk)
-    finally:
-        connection.close()
+        if args.delete_documents:
+            # Read again under the lock: a run may have landed more since the count.
+            documents = repo.available_for_entities(entity_ids)
+            if documents:
+                removed_files = _delete_documents(config, repo, documents)
 
     print(f"\nRemoved {format_masked(scope.cnpj)} from the watch list.")
     if abandoned:
@@ -963,7 +1032,7 @@ def cmd_rm(config: Config, args: argparse.Namespace) -> int:
     if args.delete_documents:
         print(f"  {removed_files} archived file(s) deleted")
     elif on_disk:
-        print(f"  {len(on_disk)} archived file(s) left in place; they age out with retention")
+        print(f"  {on_disk} archived file(s) left in place; they age out with retention")
     print(f"  a copy of the previous list is in {config.paths.funds_backup}")
     return ExitCode.OK
 
@@ -977,39 +1046,11 @@ def _delete_documents(config: Config, repo: ManifestRepo, documents: list) -> in
     return len(removed)
 
 
-def cmd_resolve(config: Config, args: argparse.Namespace) -> int:
-    funds_file = FundsFile.load(config.paths.funds_file)
-    registry = RegistryCache(config.cvm, config.paths.cvm_cache)
-    snapshot = registry.load(config.source.user_agent, force_refresh=True)
-    if snapshot is None:
-        print("error: no CVM registry snapshot available", file=sys.stderr)
-        return ExitCode.PARTIAL
-
-    failures = 0
-    with FnetClient(config.source) as client:
-        for scope in funds_file.scopes():
-            if scope.resolved and not args.all:
-                continue
-            try:
-                resolve_scope(client, snapshot, scope)
-                funds_file.update_scope(scope)
-                print(f"{scope.label}: {len(scope.entities)} entity(ies), {scope.expansion.value}")
-            except WatcherError as exc:
-                failures += 1
-                print(f"{scope.label}: FAILED - {exc}", file=sys.stderr)
-
-    funds_file.save(backup=config.paths.funds_backup)
-    return ExitCode.PARTIAL if failures else ExitCode.OK
-
-
 def cmd_reconcile(config: Config, _args: argparse.Namespace) -> int:
     from .pipeline import reconcile
 
-    connection = connect(config.paths.manifest_file)
-    try:
-        report = reconcile.run(ManifestRepo(connection), config)
-    finally:
-        connection.close()
+    with _manifest(config, exclusive=True) as repo:
+        report = reconcile.run(repo, config)
     print(
         f"promoted={report.promoted} requeued={report.requeued} "
         f"staging_files_removed={report.parts_removed}"
@@ -1023,11 +1064,8 @@ def cmd_purge(config: Config, _args: argparse.Namespace) -> int:
     from .pipeline import purge
 
     window = retention_window(config.retention.days)
-    connection = connect(config.paths.manifest_file)
-    try:
-        report = purge.run(ManifestRepo(connection), config, window)
-    finally:
-        connection.close()
+    with _manifest(config, exclusive=True) as repo:
+        report = purge.run(repo, config, window)
     print(
         f"frontier={to_dir_name(window.first)} directories_removed={report.directories_removed} "
         f"files_removed={report.files_removed} rows_marked={report.rows_marked}"
@@ -1038,18 +1076,10 @@ def cmd_purge(config: Config, _args: argparse.Namespace) -> int:
 def cmd_audit(config: Config, _args: argparse.Namespace) -> int:
     from .pipeline import audit
 
-    funds_file = FundsFile.load(config.paths.funds_file)
-    connection = connect(config.paths.manifest_file)
-    try:
-        repo = ManifestRepo(connection)
-        with FnetClient(config.source) as client:
-            report = audit.run(client, repo, funds_file.scopes(), config.audit)
-    finally:
-        connection.close()
+    scopes = FundsFile.load(config.paths.funds_file).scopes()
+    with _manifest(config) as repo, FnetClient(config.source) as client:
+        report = audit.run(client, repo, scopes, config.audit, force=True)
 
-    if not report.ran:
-        print("Audit is disabled by configuration.")
-        return ExitCode.OK
     print(f"examined={report.documents_examined} unmatched={len(report.unmatched)}")
     for message in report.unmatched:
         print(f"  {message}", file=sys.stderr)
@@ -1063,22 +1093,17 @@ def cmd_status(config: Config, _args: argparse.Namespace) -> int:
         for scope in FundsFile.load(config.paths.funds_file).scopes()
         for entity in scope.entities
     }
-    connection = connect(config.paths.manifest_file)
-    try:
-        repo = ManifestRepo(connection)
+    with _manifest(config) as repo:
         counts = repo.counts_by_state()
         available = repo.available_in_window(window.first, window.last)
         # Only funds still on the watch list: a gap for a fund you removed on
         # purpose is not a loss to report.
         stale = repo.stale_watermarks(window.first, monitored_ids)
         cursors = repo.all_listing_cursors()
-    finally:
-        connection.close()
 
     print(f"retention window: {window}  ({window.days} dates, including today)")
     for line in _window_lines(config):
         print(f"                  {line}")
-    print(f"history:          {_history_schedule(config)}")
     print(f"manifest:         {config.paths.manifest_file}")
     print("\ndocuments by state:")
     for state, count in sorted(counts.items()):
@@ -1100,13 +1125,55 @@ def cmd_status(config: Config, _args: argparse.Namespace) -> int:
                 f"{row['last_window_end']}",
                 file=sys.stderr,
             )
+
+    _print_history_overview(config)
     return ExitCode.OK
+
+
+def _print_history_overview(config: Config) -> None:
+    """The structured-filing history in a few lines: per filing type, all funds."""
+    from .history import kinds
+
+    path = config.paths.history_file
+    print(f"\nstructured filings: {path}")
+    print(f"  {_history_schedule(config)}")
+    if not path.exists():
+        print("  (nothing stored yet)")
+        return
+
+    with _history(config) as repo:
+        rows = repo.counts()
+        last_synced = repo.last_synced_at()
+
+    by_kind: dict[str, list] = {}
+    for row in rows:
+        by_kind.setdefault(row["kind"], []).append(row)
+    if last_synced:
+        print(f"  last synced {last_synced}")
+    if not by_kind:
+        print("  (nothing stored yet)")
+        return
+
+    pending = 0
+    for kind in kinds.FilingKind:
+        kind_rows = by_kind.get(kind.value, [])
+        if not kind_rows:
+            continue
+        live = sum(row["live"] or 0 for row in kind_rows)
+        funds = sum(1 for row in kind_rows if row["live"])
+        pending += sum(row["pending"] or 0 for row in kind_rows)
+        firsts = [row["first_reference"] for row in kind_rows if row["first_reference"]]
+        lasts = [row["last_reference"] for row in kind_rows if row["last_reference"]]
+        span = f"{min(firsts)} .. {max(lasts)}" if firsts and lasts else ""
+        print(f"  {kinds.LABELS[kind]:<28} {live:>5} in {funds:>3} fund(s)  {span}".rstrip())
+    if pending:
+        print(f"  {pending} filing(s) waiting to download")
+    print("  per fund: `fii-docs-watcher history status`")
 
 
 def cmd_doctor(config: Config, _args: argparse.Namespace) -> int:
     """Check everything a first run depends on, before it matters."""
     from .clock import DEFAULT_TIMEZONE, now, source_tz
-    from .run import prepare_roots
 
     problems: list[str] = []
     print(f"fii-docs-watcher {__version__}")
@@ -1134,21 +1201,16 @@ def cmd_doctor(config: Config, _args: argparse.Namespace) -> int:
         print(f"roots:           FAILED - {exc}", file=sys.stderr)
 
     try:
-        connection = connect(config.paths.manifest_file)
-        connection.close()
+        with _manifest(config):
+            pass
         print("manifest:        ok")
     except Exception as exc:
         problems.append(f"manifest: {exc}")
         print(f"manifest:        FAILED - {exc}", file=sys.stderr)
 
     try:
-        from .history import store as history_store
-
-        connection = history_store.connect(config.paths.history_file)
-        try:
-            stored = sum(row["live"] or 0 for row in history_store.HistoryRepo(connection).counts())
-        finally:
-            connection.close()
+        with _history(config) as repo:
+            stored = sum(row["live"] or 0 for row in repo.counts())
         print(f"history:         ok ({stored} live filing(s), {config.history.months} months deep)")
         print(f"                 {_history_schedule(config)}")
     except Exception as exc:
@@ -1191,24 +1253,27 @@ def cmd_doctor(config: Config, _args: argparse.Namespace) -> int:
     return ExitCode.OK
 
 
-def cmd_history(config: Config, args: argparse.Namespace) -> int:
+def cmd_history_sync(config: Config, args: argparse.Namespace) -> int:
     from .history import job
 
-    if args.history_command == "status":
-        return _history_status(config)
-    if args.history_command == "report":
-        report = job.execute_report(config)
-    else:
-        if args.max_downloads is not None and args.max_downloads < 1:
-            print("error: --max-downloads must be at least 1", file=sys.stderr)
-            return ExitCode.CONFIG
-        report = job.execute_sync(config, max_downloads=args.max_downloads)
+    if args.max_downloads is not None and args.max_downloads < 1:
+        print("error: --max-downloads must be at least 1", file=sys.stderr)
+        return ExitCode.CONFIG
+    report = job.execute_sync(config, max_downloads=args.max_downloads)
     _print_history_summary(report)
     return report.exit_code
 
 
-def _history_status(config: Config) -> int:
-    from .history import kinds, store
+def cmd_history_report(config: Config, _args: argparse.Namespace) -> int:
+    from .history import job
+
+    report = job.execute_report(config)
+    _print_history_summary(report)
+    return report.exit_code
+
+
+def cmd_history_status(config: Config, _args: argparse.Namespace) -> int:
+    from .history import kinds
 
     path = config.paths.history_file
     print(f"history:  {path}")
@@ -1221,9 +1286,7 @@ def _history_status(config: Config) -> int:
         return ExitCode.OK
 
     scopes = FundsFile.load(config.paths.funds_file).scopes()
-    connection = store.connect(path)
-    try:
-        repo = store.HistoryRepo(connection)
+    with _history(config) as repo:
         counts: dict[int, list] = {}
         for row in repo.counts():
             counts.setdefault(row["fundosnet_id"], []).append(row)
@@ -1249,8 +1312,6 @@ def _history_status(config: Config) -> int:
                     if row["retired"]:
                         extras += f"  retired={row['retired']}"
                     print(f"  {label:<36} {row['live']:>4}  {span}{extras}")
-    finally:
-        connection.close()
     return ExitCode.OK
 
 
@@ -1284,14 +1345,19 @@ def _print_history_summary(report: HistoryReport) -> None:
         )
     if s and s.interrupted:
         print("\ninterrupted by a shutdown signal; the next sync resumes where this one stopped")
-    warnings = (s.warnings if s else []) + (report.tickers.conflicts if report.tickers else [])
+    _print_problems(
+        (s.warnings if s else []) + (report.tickers.conflicts if report.tickers else []),
+        (s.errors if s else []) + report.errors,
+    )
+
+
+def _print_problems(warnings: list[str], errors: list[str]) -> None:
+    """The tail both run summaries share: what went wrong, on stderr."""
     for warning in warnings:
         print(f"\nWARNING  {warning}", file=sys.stderr)
-    for error in (s.errors if s else []) + report.errors:
+    for error in errors:
         print(f"\nERROR    {error}", file=sys.stderr)
     print()
-
-
 
 
 def _window_lines(config: Config) -> list[str]:
@@ -1382,28 +1448,7 @@ def _print_summary(report: RunReport) -> None:
         )
     if report.interrupted:
         print("\ninterrupted by a shutdown signal; the next run resumes from the manifest")
-
-    for warning in report.warnings:
-        print(f"\nWARNING  {warning}", file=sys.stderr)
-    for error in report.errors:
-        print(f"\nERROR    {error}", file=sys.stderr)
-    print()
-
-
-_COMMANDS = {
-    "run": cmd_run,
-    "add": cmd_add,
-    "list": cmd_list,
-    "rm": cmd_rm,
-    "ticker": cmd_ticker,
-    "resolve": cmd_resolve,
-    "reconcile": cmd_reconcile,
-    "purge": cmd_purge,
-    "audit": cmd_audit,
-    "status": cmd_status,
-    "doctor": cmd_doctor,
-    "history": cmd_history,
-}
+    _print_problems(report.warnings, report.errors)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1415,7 +1460,7 @@ def main(argv: list[str] | None = None) -> int:
         return ExitCode.CONFIG
 
     try:
-        return _COMMANDS[args.command](config, args)
+        return args.handler(config, args)
     except LockHeldError as exc:
         log.error("another instance is already running", extra={"error": str(exc)})
         return ExitCode.LOCKED

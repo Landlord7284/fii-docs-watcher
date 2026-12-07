@@ -196,6 +196,7 @@ class TestTheFlagReachesTheRun:
 
         monkeypatch.setattr(cli, "execute", fake_execute)
         monkeypatch.setattr(cli, "_print_summary", lambda _report: None)
+        monkeypatch.setattr(cli, "_run_history", lambda _config: 0)
         return calls
 
     def test_plain_run_is_the_sweep(self, config: Config, recorded: list[dict]) -> None:
@@ -212,6 +213,94 @@ class TestTheFlagReachesTheRun:
 
     def test_the_parser_defaults_to_the_sweep(self) -> None:
         assert cli.build_parser().parse_args(["run"]).monitor is False
+
+
+class TestTheSweepRunsPipelineB:
+    """`run` syncs the structured filings after the documents -- the sweep only."""
+
+    def _namespace(self, **overrides: object) -> argparse.Namespace:
+        defaults = {"monitor": False, "dry_run": False, "skip_audit": False}
+        return argparse.Namespace(**{**defaults, **overrides})
+
+    @pytest.fixture
+    def synced(self, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+        """Records the order of A and B, with A returning `self.a_report`."""
+        order: list[str] = []
+        self.a_report = run.RunReport()
+
+        def fake_execute(_config, **_kwargs):
+            order.append("A")
+            return self.a_report
+
+        def fake_sync(_config, **_kwargs):
+            order.append("B")
+            return self.b_report
+
+        from fii_docs_watcher.history import job
+
+        self.b_report = job.HistoryReport()
+        monkeypatch.setattr(cli, "execute", fake_execute)
+        monkeypatch.setattr(job, "execute_sync", fake_sync)
+        monkeypatch.setattr(cli, "_print_summary", lambda _report: None)
+        monkeypatch.setattr(cli, "_print_history_summary", lambda _report: None)
+        return order
+
+    def _history(self, config: Config, *, enabled: bool) -> Config:
+        return replace(config, history=replace(config.history, enabled=enabled))
+
+    def test_the_sweep_runs_b_after_a(self, config: Config, synced: list[str]) -> None:
+        assert cli.cmd_run(config, self._namespace()) == 0
+        assert synced == ["A", "B"]
+
+    def test_the_monitor_does_not(self, config: Config, synced: list[str]) -> None:
+        cli.cmd_run(config, self._namespace(monitor=True))
+        assert synced == ["A"]
+
+    def test_a_dry_run_does_not(self, config: Config, synced: list[str]) -> None:
+        cli.cmd_run(config, self._namespace(dry_run=True))
+        assert synced == ["A"]
+
+    def test_disabled_does_not(self, config: Config, synced: list[str]) -> None:
+        cli.cmd_run(self._history(config, enabled=False), self._namespace())
+        assert synced == ["A"]
+
+    def test_an_interrupted_sweep_does_not(self, config: Config, synced: list[str]) -> None:
+        self.a_report.interrupted = True
+        cli.cmd_run(config, self._namespace())
+        assert synced == ["A"]
+
+    def test_a_failure_in_b_is_isolated_and_partial(
+        self, config: Config, synced: list[str], monkeypatch
+    ) -> None:
+        from fii_docs_watcher.history import job
+
+        def boom(_config, **_kwargs):
+            synced.append("B")
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(job, "execute_sync", boom)
+        assert cli.cmd_run(config, self._namespace()) == run.ExitCode.PARTIAL
+        assert synced == ["A", "B"]
+
+    def test_a_partial_b_makes_the_run_partial(self, config: Config, synced: list[str]) -> None:
+        self.b_report.errors.append("one fund failed")
+        assert cli.cmd_run(config, self._namespace()) == run.ExitCode.PARTIAL
+
+    def test_b_never_masks_a_partial_a(self, config: Config, synced: list[str]) -> None:
+        self.a_report.errors.append("a download failed")
+        assert cli.cmd_run(config, self._namespace()) == run.ExitCode.PARTIAL
+
+    def test_a_held_history_lock_is_not_a_failure(
+        self, config: Config, synced: list[str], monkeypatch
+    ) -> None:
+        from fii_docs_watcher.errors import LockHeldError
+        from fii_docs_watcher.history import job
+
+        def held(_config, **_kwargs):
+            raise LockHeldError("history.lock is held")
+
+        monkeypatch.setattr(job, "execute_sync", held)
+        assert cli.cmd_run(config, self._namespace()) == run.ExitCode.OK
 
 
 class TestARefreshedSpellingIsPersisted:

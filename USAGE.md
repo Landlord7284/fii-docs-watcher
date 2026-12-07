@@ -33,7 +33,8 @@ what was published on a given day.
 To keep it current, schedule two profiles — cron, a systemd timer, whatever you already use. Each
 takes a profile flag and no numbers, and exits with a meaningful code. `run` is the daily sweep;
 `run --monitor` is a cheap frequent check that only queries funds with something new, and it relies
-on the daily sweep as its backstop — schedule both.
+on the daily sweep as its backstop — schedule both. The sweep also brings the structured filings up
+to date (see [`history`](#history-sync--report--status)), so they need no line of their own.
 
 ```cron
 0 8 * * *     cd /srv/fii && /srv/fii/.venv/bin/fii-docs-watcher run >> /var/log/fii.log 2>&1
@@ -156,6 +157,7 @@ FII_WATCHER_DOWNLOAD_FORMATS=xml fii-docs-watcher run
 | `source.page_length` | `200` | Listing page size. 200 is the server's ceiling; above it returns HTTP 500. |
 | `source.min_request_interval_seconds` | `1.5` | Courtesy pause between requests. |
 | `source.user_agent` | identifiable string | Sent on every request. Keep it identifiable. |
+| `history.enabled` | `true` | `run` (never `run --monitor`) syncs the structured filings after the documents. |
 | `history.months` | `24` | Months of structured-filing history kept per fund. `history_months:` on a fund in `funds.yaml` overrides it. |
 | `history.revalidate_months` | `6` | How far back each `history sync` rechecks for re-filings and withdrawn filings. |
 | `audit.frequency` | `daily` | `daily`, `weekly` or `never` — cadence of the global cross-check. |
@@ -406,8 +408,8 @@ with the same columns. `base` says which value of a line a row holds (`Contábil
 for instance), and `periodo` says whether it covers the quarter or, for lines F to M in the 2nd and
 4th quarters, the semester. The quarterly's property and asset lists are on its card only.
 
-Under Docker, `HISTORY_ENABLED=true` runs a sync after every
-sweep.
+`run` already does a sync after the documents, so this command is for the first backfill or a
+manual refresh. Set `history.enabled = false` to keep `run` to the documents alone.
 
 ### `reconcile`, `purge`, `audit`
 

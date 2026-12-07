@@ -70,11 +70,12 @@ Consequences worth knowing:
 
 ## Two run profiles over one archive
 
-`run` is the daily sweep; `run --monitor` is the frequent profile. The flag carries a **profile, never a number** — a cron line says which profile sweeps, so retuning a window stays a configuration edit. Three things differ between them and nothing else:
+`run` is the daily sweep; `run --monitor` is the frequent profile. The flag carries a **profile, never a number** — a cron line says which profile sweeps, so retuning a window stays a configuration edit. Four things differ between them and nothing else:
 
 - the discovery window, `[discovery].days` against `[discovery].monitor_days`, chosen once by `config.sweep_days(monitor=)` so that no `if monitor:` exists below `run.execute`;
 - the discovery *mechanism* — the sweep queries every entity (`discover.run`), the monitor discovers through the listing gate (`discover.run_monitor`, below); the choice between them is the composition root's one profile decision;
 - the global audit, which the monitor declines. It is a scan of the whole day's listing per fund type — the costliest request a run makes, and detective-only — and `audit.should_run` is calendar-driven, so `frequency = "daily"` would otherwise fire it on every firing of a frequent profile.
+- Pipeline B, which only the sweep runs (below).
 
 `1 <= monitor_days <= days <= retention.days`, refused at load rather than clamped. Above retention, discovery downloads what purge deletes. Below retention is coverage deliberately traded for frequency — allowed, and paid for by the watermark rule.
 
@@ -127,7 +128,7 @@ The §1 boundary holds: B shares only the downloader (`FnetClient`, `listing.sca
 
 **Stated deviation — the ticker now has a native source**, reversing the closed decision below in part: the Rendimentos XML carries `CodNegociacao` beside `CodISIN`. An empty scope ticker is filled through the digest-protected `funds.yaml` save; one a person wrote is never replaced (a disagreement is a WARNING); a fund whose classes report different tickers is left alone; a fund that never paid has no notice. `add` deliberately does **not** probe for it — registration never queries Fundos.NET and has no Fundos.NET id yet — so the first `history sync` after resolution learns it.
 
-`docker/scheduler.py` runs `history sync` after every sweep firing when `HISTORY_ENABLED` (default on), serially, as its own child process.
+**B rides the sweep, and has no schedule of its own.** `cli.cmd_run` runs `history.job.execute_sync` after `run.execute` returns — so after `watcher.lock` is released, and never inside it, since a first backfill takes most of an hour — when `[history].enabled` (default true), never under `--monitor` (each sync rescans `revalidate_months` per fund; the daily sweep refreshes the filings overnight), never on `--dry-run` or an interrupted sweep. It lives in the CLI rather than in `run.execute` because `history.job` already imports from `run`. B is isolated: an exception is logged and makes the exit code `1`, a held `history.lock` (a manual sync in progress) is a warning and costs nothing, and the code is the worse of A's and B's. The point is one schedule for both pipelines on a host crontab and in the container alike; `docker/scheduler.py` therefore spawns only `run` / `run --monitor`, and `history sync` remains for a first backfill (`--max-downloads`) or a manual refresh.
 
 ## The spec is the authority
 

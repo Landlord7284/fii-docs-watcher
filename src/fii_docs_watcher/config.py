@@ -214,8 +214,14 @@ class HistoryConfig:
     pick up a re-filing's `Inativo` mark or a withdrawal. Re-filings arrive
     late -- KNRI11's 31/12/2025 quarterly was re-filed six months after the
     original -- and the reports must not keep showing the replaced numbers.
+
+    `enabled` makes the sweep (`run`, never `run --monitor`) bring the history
+    up to date once Pipeline A has finished. It is the only schedule B has:
+    the structured filings are published at the same cadence as everything
+    else, so a schedule of their own would only be one more to get out of step.
     """
 
+    enabled: bool = True
     months: int = 24
     revalidate_months: int = 6
 

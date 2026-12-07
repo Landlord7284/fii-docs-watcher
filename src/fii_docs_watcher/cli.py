@@ -141,13 +141,15 @@ def build_parser() -> argparse.ArgumentParser:
             "registry snapshot, resolve any scope that needs it, query the discovery\n"
             "window per entity, download what is new, delete any version a re-filing has\n"
             "replaced, write the inbox index, purge past the frontier, then run the global\n"
-            "audit.\n\n"
+            "audit. Then, once the documents are done, bring the structured filings'\n"
+            "history up to date (`history sync`), unless [history].enabled is false.\n\n"
             "There are two profiles. Plain `run` sweeps [discovery].days per entity, which\n"
             "follows [retention].days unless the config says otherwise. `run --monitor`\n"
             "reads the listing newest-first over [discovery].monitor_days, stops at what a\n"
             "cursor already accounted for, and queries per entity only the funds that\n"
             "actually filed -- so a firing costs about one request however long the watch\n"
-            "list is. It also skips the global audit. Everything else is the same in both.\n\n"
+            "list is. It also skips the global audit and the structured filings.\n"
+            "Everything else is the same in both.\n\n"
             "Safe to run as often as you like: rediscovering a document updates its status\n"
             "and never downloads it again."
         ),
@@ -336,8 +338,9 @@ def build_parser() -> argparse.ArgumentParser:
             "card into the day folder for each new filing inside the retention window,\n"
             "plus evolution reports under _reports/ (a PDF per fund, one CSV for all). Depth is\n"
             "[history].months, or `history_months:` on a fund in funds.yaml.\n\n"
-            "Independent of `run`: its own database (history.sqlite, never purged) and its\n"
-            "own lock, so the two never wait on each other."
+            "`run` (the sweep) runs a sync after the documents when [history].enabled is\n"
+            "true, the default; this command is for a first backfill or a manual refresh.\n"
+            "It has its own database (history.sqlite, never purged) and its own lock."
         ),
         epilog=(
             "Examples:\n"
@@ -418,7 +421,43 @@ def cmd_run(config: Config, args: argparse.Namespace) -> int:
         config, monitor=args.monitor, skip_audit=args.skip_audit, dry_run=args.dry_run
     )
     _print_summary(report)
-    return report.exit_code
+    code = report.exit_code
+
+    # Pipeline B rides the sweep: one schedule for both, native or container.
+    # It runs after A has released its lock, so a long backfill never holds the
+    # archive's, and A's outcome is already settled before B can fail.
+    if _sweep_runs_history(config, args) and not report.interrupted:
+        code = max(code, _run_history(config))
+    return code
+
+
+def _sweep_runs_history(config: Config, args: argparse.Namespace) -> bool:
+    """Only the sweep, and never a dry run: the monitor's firings are too
+    frequent for B's months-long revalidation scan, and the daily sweep
+    refreshes the structured filings overnight anyway."""
+    return config.history.enabled and not args.monitor and not args.dry_run
+
+
+def _run_history(config: Config) -> int:
+    """Pipeline B after a sweep, isolated: whatever happens here never changes
+    what A did, only the exit code."""
+    from .history import job
+
+    try:
+        history = job.execute_sync(config)
+    except LockHeldError:
+        # Someone is already syncing -- a manual `history sync`, typically.
+        # That one covers this sweep, so this is not a failure.
+        log.warning("history sync skipped: another one holds the history lock")
+        return ExitCode.OK
+    except WatcherError as exc:
+        log.log(getattr(exc, "severity", logging.ERROR), "history sync failed: %s", exc)
+        return ExitCode.PARTIAL
+    except Exception:
+        log.exception("history sync failed; the documents run is unaffected")
+        return ExitCode.PARTIAL
+    _print_history_summary(history)
+    return history.exit_code
 
 
 def cmd_add(config: Config, args: argparse.Namespace) -> int:
@@ -1039,6 +1078,7 @@ def cmd_status(config: Config, _args: argparse.Namespace) -> int:
     print(f"retention window: {window}  ({window.days} dates, including today)")
     for line in _window_lines(config):
         print(f"                  {line}")
+    print(f"history:          {_history_schedule(config)}")
     print(f"manifest:         {config.paths.manifest_file}")
     print("\ndocuments by state:")
     for state, count in sorted(counts.items()):
@@ -1110,6 +1150,7 @@ def cmd_doctor(config: Config, _args: argparse.Namespace) -> int:
         finally:
             connection.close()
         print(f"history:         ok ({stored} live filing(s), {config.history.months} months deep)")
+        print(f"                 {_history_schedule(config)}")
     except Exception as exc:
         problems.append(f"history: {exc}")
         print(f"history:         FAILED - {exc}", file=sys.stderr)
@@ -1264,6 +1305,13 @@ def _window_lines(config: Config) -> list[str]:
         window = retention_window(config.sweep_days(monitor=monitor))
         lines.append(f"{window} ({window.days} dates), swept by `{command}`")
     return lines
+
+
+def _history_schedule(config: Config) -> str:
+    """Which command keeps the structured filings current, for `doctor` and `status`."""
+    if config.history.enabled:
+        return "synced after each `run` (never `run --monitor`)"
+    return "not synced by `run` ([history].enabled = false); `history sync` only"
 
 
 def _print_summary(report: RunReport) -> None:

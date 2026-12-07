@@ -8,6 +8,7 @@ logic and the real state machine without touching the network.
 from __future__ import annotations
 
 import json
+import os
 import time
 from datetime import date, timedelta
 from pathlib import Path
@@ -17,6 +18,7 @@ import pytest
 
 from fii_docs_watcher.clock import to_dir_name, today
 from fii_docs_watcher.config import (
+    ENV_PREFIX,
     AuditConfig,
     Config,
     CvmConfig,
@@ -37,6 +39,19 @@ SAMPLE_XML = (
     b"</DadosEconomicoFinanceiros>"
 )
 SAMPLE_PDF = b"%PDF-1.6\r%\xe2\xe3\xcf\xd3\r\n1 0 obj\r<</Type/Catalog>>\rendobj\r%%EOF\r\n"
+
+
+@pytest.fixture(autouse=True)
+def _no_watcher_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Strip every `FII_WATCHER_*` variable the shell exported.
+
+    The configuration reads overrides from the environment, so a developer shell
+    that points the watcher at a real archive would otherwise leak into tests
+    and make them pass or fail depending on where they were run.
+    """
+    for name in list(os.environ):
+        if name.startswith(ENV_PREFIX):
+            monkeypatch.delenv(name)
 
 
 @pytest.fixture

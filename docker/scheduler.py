@@ -29,12 +29,9 @@ while a run is still going is skipped rather than queued, so the two profiles
 never contend for the lock, and a monitor missed under a long sweep costs
 nothing -- its window overlaps the next firing's.
 
-Pipeline B rides on the sweep: with `HISTORY_ENABLED` (the default), every
-sweep firing is followed by `history sync`, still serially. It is a separate
-child for the same reason a run is -- its failure is reported and forgotten --
-and it follows the sweep rather than having a schedule of its own because the
-structured filings it fetches are published at the same cadence as everything
-else, and a fourth knob would only be one more thing to get out of step.
+Pipeline B has no schedule here. `run` itself brings the structured filings
+up to date after the sweep, when `[history].enabled` says so, so a container
+and a host crontab running the same command behave the same way.
 
 Matching is done by waking at the top of every minute and asking whether the
 current minute satisfies the expression. That is a great deal simpler than
@@ -198,9 +195,6 @@ class Schedule:
 #: pipeline rather than from a second flag here.
 PROFILE_ARGUMENTS = {"sweep": ("run",), "monitor": ("run", "--monitor")}
 
-#: What follows a sweep when Pipeline B is enabled.
-HISTORY_ARGUMENTS = ("history", "sync")
-
 
 def _env_flag(name: str, default: bool) -> bool:
     """Read a boolean variable, defaulting only when it is unset or blank."""
@@ -282,9 +276,8 @@ def _run_on_start() -> str:
 class Runner:
     """Spawns the pipeline and forwards shutdown to it."""
 
-    def __init__(self, *, history: bool = False) -> None:
+    def __init__(self) -> None:
         self.stopping = False
-        self.history = history
         self._child: subprocess.Popen[bytes] | None = None
 
     def install_signal_handlers(self) -> None:
@@ -309,10 +302,7 @@ class Runner:
         lock: a firing that lands mid-run is skipped by the loop rather than
         queued behind this one.
         """
-        code = self._spawn(profile, PROFILE_ARGUMENTS[profile])
-        if profile == "sweep" and self.history and not self.stopping:
-            self._spawn("history", HISTORY_ARGUMENTS)
-        return code
+        return self._spawn(profile, PROFILE_ARGUMENTS[profile])
 
     def _spawn(self, label: str, arguments: tuple[str, ...]) -> int:
         log.info("starting a run", extra={"profile": label})
@@ -412,7 +402,7 @@ def main() -> int:
         log.error(refusal)
         return 2
 
-    runner = Runner(history=_env_flag("HISTORY_ENABLED", default=True))
+    runner = Runner()
     runner.install_signal_handlers()
     log.info(
         "scheduler started",
@@ -420,7 +410,6 @@ def main() -> int:
             "sweep": schedules["sweep"].text if schedules["sweep"] else "disabled",
             "monitor": schedules["monitor"].text if schedules["monitor"] else "disabled",
             "run_on_start": on_start,
-            "history": "after each sweep" if runner.history else "disabled",
             "timezone": str(clock.source_tz()),
             "config": config.describe_source(loaded),
         },

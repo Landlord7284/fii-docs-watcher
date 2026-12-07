@@ -106,9 +106,14 @@ formats = ["pdf"]
 stale_part_hours = 6
 
 [history]
-# Structured filings (`history sync`): how many months of history to keep per
-# fund. A fund can override it with `history_months:` in funds.yaml. Widening
-# it backfills on the next sync; narrowing it never deletes what is stored.
+# Structured filings: every `run` (the sweep, never `run --monitor`) brings
+# them up to date once the documents are done. `history sync` does the same
+# on its own, for a first backfill or a manual refresh.
+enabled = true
+
+# How many months of history to keep per fund. A fund can override it with
+# `history_months:` in funds.yaml. Widening it backfills on the next sync;
+# narrowing it never deletes what is stored.
 months = 24
 
 # How far back every sync rechecks for re-filings and withdrawn filings.

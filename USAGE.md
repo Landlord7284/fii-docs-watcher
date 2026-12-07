@@ -162,7 +162,7 @@ FII_WATCHER_DOWNLOAD_FORMATS=xml fii-docs-watcher run
 | `history.revalidate_months` | `6` | How far back each `history sync` rechecks for re-filings and withdrawn filings. |
 | `audit.frequency` | `daily` | `daily`, `weekly` or `never` — cadence of the global cross-check. |
 | `files.directory_mode` / `file_mode` | `0o755` / `0o644` | Creation modes in the archive, so whoever mounts the share can read it. |
-| `logging.level` / `format` | `INFO` / `text` | `format` may be `json`. Logs go to stdout/stderr; `logging.file` adds a file. |
+| `logging.level` / `format` | `INFO` / `text` | `format` may be `json`. Logs go to stdout/stderr; `logging.file` adds a file. Text is coloured on a terminal unless `NO_COLOR` is set. |
 
 There are no credentials anywhere: the source is public and unauthenticated.
 

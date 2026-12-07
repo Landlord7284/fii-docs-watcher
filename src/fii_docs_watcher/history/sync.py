@@ -128,9 +128,8 @@ def list_entity(
         extra={
             "fund": scope.label,
             "fundosnet_id": entity.fundosnet_id,
-            "first": to_dir_name(first),
-            "last": to_dir_name(last),
-            "backfill": backfill,
+            "since": to_dir_name(first),
+            **({"backfill": True} if backfill else {}),
         },
     )
     result = listing.scan(

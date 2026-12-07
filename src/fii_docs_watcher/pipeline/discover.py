@@ -160,19 +160,20 @@ def discover_entity(
             entity.fnet_fund_description = observed
             report.descriptions_refreshed += 1
 
-    log.info(
-        "entity scanned",
-        extra={
-            "scope": scope.label,
-            "fundosnet_id": entity.fundosnet_id,
-            "window": str(window),
-            "found": len(result.rows),
-            "new": new_count,
-            "pages": result.pages,
-            "complete": result.complete,
-            "watermark_advanced": result.complete and covers_retention,
-        },
-    )
+    # The window and the watermark rule are the run's, said once in "run
+    # starting"; only what differs per entity goes here. An incomplete scan is
+    # the exception worth flagging on its own line.
+    context: dict[str, object] = {
+        "scope": scope.label,
+        "fundosnet_id": entity.fundosnet_id,
+        "found": len(result.rows),
+        "new": new_count,
+    }
+    if result.pages > 1:
+        context["pages"] = result.pages
+    if not result.complete:
+        context["complete"] = False
+    log.info("entity scanned", extra=context)
 
     return result.complete
 

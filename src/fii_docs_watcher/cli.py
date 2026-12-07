@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import __version__
-from .clock import retention_window, to_dir_name, today
+from .clock import RetentionWindow, retention_window, to_dir_name, today
 from .config import CONFIG_SEARCH_PATH, Config, describe_source, load
 from .cvm.registry import (
     RegistryCache,
@@ -1318,33 +1318,47 @@ def cmd_history_status(config: Config, _args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------- output
 
 
+def _section(title: str) -> None:
+    print(f"\n{title}")
+
+
+def _row(label: str, text: str) -> None:
+    print(f"  {label:<14}{text}")
+
+
+def _span(window: RetentionWindow) -> str:
+    return f"{window.first} .. {window.last} ({window.days} dates)"
+
+
 def _print_history_summary(report: HistoryReport) -> None:
-    print()
+    _section("Structured filings")
     s = report.sync
     if s:
-        print(
-            f"entities          {s.entities} listed, {s.entities_failed} failed"
-            + (f", {len(s.unresolved_scopes)} fund(s) unresolved" if s.unresolved_scopes else "")
+        unresolved = (
+            f"; {len(s.unresolved_scopes)} fund(s) not resolved yet" if s.unresolved_scopes else ""
         )
-        print(f"filings           seen={s.listed} new={s.new} retired={s.retired}")
-        print(
-            f"downloads         ok={s.downloaded} failed={s.download_failed} "
-            f"still_pending={s.pending}" + ("  (capped by --max-downloads)" if s.capped else "")
+        _row("funds", f"{s.entities} listed, {s.entities_failed} failed{unresolved}")
+        _row("filings", f"{s.listed} seen, {s.new} new, {s.retired} retired")
+        capped = " (capped by --max-downloads)" if s.capped else ""
+        _row(
+            "downloads",
+            f"{s.downloaded} ok, {s.download_failed} failed, {s.pending} still pending{capped}",
         )
         if s.reparsed:
-            print(f"reparsed          {s.reparsed}")
-        print(f"cards             written={report.cards_written} removed={report.cards_removed}")
+            _row("reparsed", str(s.reparsed))
+        _row("cards", f"{report.cards_written} written, {report.cards_removed} removed")
     if report.tickers:
         for line in report.tickers.filled:
-            print(f"ticker learned    {line}")
+            _row("ticker learned", line)
     if report.reports:
-        print(
-            f"reports           {len(report.reports.written)} file(s)"
-            + (f", {len(report.reports.skipped)} fund(s) without history"
-               if report.reports.skipped else "")
+        skipped = (
+            f"; {len(report.reports.skipped)} fund(s) without history"
+            if report.reports.skipped
+            else ""
         )
+        _row("reports", f"{len(report.reports.written)} file(s){skipped}")
     if s and s.interrupted:
-        print("\ninterrupted by a shutdown signal; the next sync resumes where this one stopped")
+        print("\n  interrupted by a shutdown signal; the next sync resumes where this one stopped")
     _print_problems(
         (s.warnings if s else []) + (report.tickers.conflicts if report.tickers else []),
         (s.errors if s else []) + report.errors,
@@ -1352,11 +1366,15 @@ def _print_history_summary(report: HistoryReport) -> None:
 
 
 def _print_problems(warnings: list[str], errors: list[str]) -> None:
-    """The tail both run summaries share: what went wrong, on stderr."""
-    for warning in warnings:
-        print(f"\nWARNING  {warning}", file=sys.stderr)
-    for error in errors:
-        print(f"\nERROR    {error}", file=sys.stderr)
+    """The tail both run summaries share: what needs a look, on stderr."""
+    # stdout is block-buffered when piped (cron, a log file, `2>&1 | less`);
+    # without this the problems land above the section they belong to.
+    sys.stdout.flush()
+    for title, items in (("Warnings", warnings), ("Errors", errors)):
+        if items:
+            print(f"\n{title}", file=sys.stderr)
+            for item in items:
+                print(f"  {item}", file=sys.stderr)
     print()
 
 
@@ -1381,73 +1399,76 @@ def _history_schedule(config: Config) -> str:
 
 
 def _print_summary(report: RunReport) -> None:
-    print()
-    print(f"profile           {'monitor' if report.monitor else 'sweep'}")
-    print(f"window            {report.window}")
+    _section(f"Documents ({'monitor' if report.monitor else 'sweep'})")
+    if report.window is not None:
+        _row("retention", _span(report.window))
     # Only when it differs: a run that asked about two days must not read like
     # one that asked about seven, and repeating an identical window would just
     # be noise on the profile that has only ever had the one.
     if report.discovery_window is not None and report.discovery_window != report.window:
-        print(f"discovery window  {report.discovery_window}")
-    if report.reconcile:
-        print(
-            f"reconciled        promoted={report.reconcile.promoted} "
-            f"requeued={report.reconcile.requeued} staging_removed={report.reconcile.parts_removed}"
+        _row("discovery", _span(report.discovery_window))
+    if report.reconcile and (
+        report.reconcile.promoted or report.reconcile.requeued or report.reconcile.parts_removed
+    ):
+        r = report.reconcile
+        _row(
+            "reconciled",
+            f"{r.promoted} adopted, {r.requeued} requeued, "
+            f"{r.parts_removed} staging file(s) removed",
         )
-    print(
-        f"scopes            {report.scopes_resolved} resolved, {report.scopes_failed} failed, "
-        f"{report.scopes_total} total"
+    _row(
+        "funds",
+        f"{report.scopes_resolved} resolved, {report.scopes_failed} failed, "
+        f"{report.scopes_total} total",
     )
     if report.abandoned:
-        print(
-            f"stood down        {report.abandoned} queued document(s) whose fund left the "
-            "watch list"
-        )
+        _row("stood down", f"{report.abandoned} queued document(s) whose fund left the watch list")
     if report.discovery:
         d = report.discovery
-        print(
-            f"discovery         entities={d.entities_scanned} failed={d.entities_failed} "
-            f"seen={d.documents_seen} new={d.documents_new}"
+        _row(
+            "scanned",
+            f"{d.entities_scanned} entities, {d.entities_failed} failed; "
+            f"{d.documents_seen} documents seen, {d.documents_new} new",
         )
     if report.supersede and (
-        report.supersede.detected
-        or report.supersede.files_removed
-        or report.supersede.deferred
+        report.supersede.detected or report.supersede.files_removed or report.supersede.deferred
     ):
         sp = report.supersede
-        extras = f"  deferred={sp.deferred}" if sp.deferred else ""
-        print(
-            f"superseded        detected={sp.detected} files_removed={sp.files_removed} "
-            f"cancelled={sp.pending_cancelled}{extras}"
+        deferred = f", {sp.deferred} deferred" if sp.deferred else ""
+        _row(
+            "superseded",
+            f"{sp.detected} detected, {sp.files_removed} file(s) removed, "
+            f"{sp.pending_cancelled} cancelled{deferred}",
         )
     if report.downloads:
         f = report.downloads
         extras = ""
         if f.skipped:
-            extras += f"  skipped_by_format={f.skipped}"
+            extras += f"; {f.skipped} not in a configured format"
         if f.deferred:
-            extras += f"  deferred={f.deferred}"
-        print(
-            f"downloads         ok={f.downloaded} failed={f.failed} "
-            f"bytes={f.bytes_written:,}{extras}"
+            extras += f"; {f.deferred} deferred"
+        _row(
+            "downloads",
+            f"{f.downloaded} ok, {f.failed} failed, {f.bytes_written:,} bytes{extras}",
         )
     if report.inbox:
         i = report.inbox
-        extras = f", {i.superseded} superseded" if i.superseded else ""
-        print(f"inbox             {i.path} ({i.documents} document(s){extras})")
+        superseded = f", {i.superseded} superseded" if i.superseded else ""
+        _row("inbox", f"{i.path} ({i.documents} document(s){superseded})")
     if report.purge:
         p = report.purge
-        print(
-            f"purge             directories={p.directories_removed} files={p.files_removed} "
-            f"rows_marked={p.rows_marked}"
+        _row(
+            "purge",
+            f"{p.directories_removed} directories, {p.files_removed} files removed",
         )
     if report.audit and report.audit.ran:
-        print(
-            f"audit             examined={report.audit.documents_examined} "
-            f"unmatched={len(report.audit.unmatched)}"
+        _row(
+            "audit",
+            f"{report.audit.documents_examined} examined, "
+            f"{len(report.audit.unmatched)} unmatched",
         )
     if report.interrupted:
-        print("\ninterrupted by a shutdown signal; the next run resumes from the manifest")
+        print("\n  interrupted by a shutdown signal; the next run resumes from the manifest")
     _print_problems(report.warnings, report.errors)
 
 

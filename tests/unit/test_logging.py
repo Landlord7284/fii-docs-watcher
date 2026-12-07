@@ -101,3 +101,49 @@ class TestTimestampsFollowTheSource:
         stamp = _TextFormatter().format(record)
         assert "2026-08-14" in stamp  # 22:30 in Sao Paulo
         assert "2026-08-15" not in stamp  # 10:30 in Tokyo, the wrong day
+
+
+class TestTheTextLineReadsCleanly:
+    """A person reads these: the subject first, no repr quotes, no package path."""
+
+    def _line(self, name: str = "fii_docs_watcher.pipeline.discover", **extra) -> str:
+        record = _record()
+        record.name = name
+        record.__dict__.update(extra)
+        return _TextFormatter().format(record)
+
+    def test_context_keeps_the_order_the_call_site_gave(self) -> None:
+        line = self._line(scope="KNRI11", fundosnet_id=21189, found=8, new=0)
+        assert line.endswith("something happened  scope=KNRI11 fundosnet_id=21189 found=8 new=0")
+
+    def test_the_package_path_is_dropped_from_the_logger(self) -> None:
+        assert " discover " in self._line()
+        assert " history.sync " in self._line("fii_docs_watcher.history.sync")
+        assert "fii_docs_watcher" not in self._line()
+
+    def test_values_are_quoted_only_when_they_have_spaces(self) -> None:
+        from datetime import date
+
+        from fii_docs_watcher.clock import RetentionWindow
+
+        window = RetentionWindow(date(2026, 10, 9), date(2026, 12, 7), 60)
+        line = self._line(
+            retention=window, formats=["pdf", "xml"], config="/a b/c.toml", dry_run=True
+        )
+        assert 'retention=2026-10-09..2026-12-07 formats=pdf,xml config="/a b/c.toml"' in line
+        assert "dry_run=yes" in line
+
+    def test_no_colour_unless_asked(self) -> None:
+        assert "\033[" not in self._line()
+        assert "\033[" in _TextFormatter(colour=True).format(_record())
+
+    def test_no_color_is_honoured(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from fii_docs_watcher.logging_setup import _wants_colour
+
+        class Tty:
+            def isatty(self) -> bool:
+                return True
+
+        assert _wants_colour(Tty())  # type: ignore[arg-type]
+        monkeypatch.setenv("NO_COLOR", "1")
+        assert not _wants_colour(Tty())  # type: ignore[arg-type]

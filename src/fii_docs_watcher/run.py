@@ -9,7 +9,8 @@ Order matters:
 
     reconcile  first, so an interrupted run is healed before anything new starts
     registry   once per run, as a snapshot rather than a per-scope lookup
-    resolve    only scopes that need it
+    resolve    scopes that need it; the sweep also picks up a resolved fund's
+               classes that the registry lists and the scope does not monitor
     discover   the whole discovery window, per entity
     supersede  detect, before fetching: never download what a re-filing replaced
     fetch      whatever is pending, including retries from earlier runs
@@ -35,7 +36,7 @@ from .manifest.db import connect
 from .manifest.repo import ManifestRepo
 from .pipeline import audit, discover, fetch, inbox, purge, reconcile, supersede
 from .scope.models import ExpansionState, Scope
-from .scope.resolver import resolve_scope
+from .scope.resolver import extend_scope, resolve_scope
 from .scope.yaml_store import FundsFile
 
 log = logging.getLogger(__name__)
@@ -133,12 +134,21 @@ def sync_scopes(
     snapshot: RegistrySnapshot | None,
     config: Config,
     report: RunReport,
+    *,
+    extend: bool = False,
 ) -> list[Scope]:
     """Resolve any scope that needs it and write the results back to the YAML.
 
     A scope that cannot be resolved is reported and skipped; the others carry on.
     An already-resolved scope survives a CVM outage untouched, which is the whole
     point of separating the registry refresh from monitoring.
+
+    With `extend`, a resolved scope is also compared with the registry, and any
+    entity the registry lists for it but it does not monitor is resolved and
+    added -- a class created after registration, one whose earlier resolution
+    failed, or one a person deleted from funds.yaml to have its id re-resolved.
+    The comparison is local; only a missing entity costs requests. A failure
+    there never takes the scope out of the run: it keeps what it had.
     """
     scopes = funds_file.scopes()
     report.scopes_total = len(scopes)
@@ -160,6 +170,8 @@ def sync_scopes(
 
     for scope in scopes:
         if scope.resolved:
+            if extend and snapshot is not None:
+                changed |= _extend(client, snapshot, scope, funds_file, report)
             usable.append(scope)
             report.scopes_resolved += 1
             continue
@@ -186,6 +198,27 @@ def sync_scopes(
     return usable
 
 
+def _extend(
+    client: FnetClient,
+    snapshot: RegistrySnapshot,
+    scope: Scope,
+    funds_file: FundsFile,
+    report: RunReport,
+) -> bool:
+    try:
+        added = extend_scope(client, snapshot, scope)
+    except WatcherError as exc:
+        report.warnings.append(f"{scope.label}: could not resolve its new entities: {exc}")
+        log.warning(
+            "could not resolve a scope's new entities; it keeps the ones it has",
+            extra={"scope": scope.label, "error": str(exc)},
+        )
+        return False
+    if added:
+        funds_file.update_scope(scope)
+    return bool(added)
+
+
 def _save(funds_file: FundsFile, config: Config, report: RunReport) -> None:
     """Persist the funds file, treating a concurrent human edit as recoverable."""
     try:
@@ -203,7 +236,6 @@ def execute(
     config: Config,
     *,
     monitor: bool = False,
-    skip_audit: bool = False,
     dry_run: bool = False,
 ) -> RunReport:
     """Run the pipeline once. Assumes logging is already configured.
@@ -211,7 +243,8 @@ def execute(
     `monitor` selects the frequent profile. It changes which configured integer
     becomes the discovery window, and -- because the global audit is a scan of
     the entire day's listing and the most expensive request a run makes -- it
-    declines the audit, which the daily sweep is there to run. Everything else
+    declines the audit, which the daily sweep is there to run, and leaves
+    resolved funds' new classes to the sweep as well. Everything else
     is identical between the profiles: supersede, the inbox, purge and the
     watermark check stay measured against the retention window, and both
     windows end on the same `today`, read once.
@@ -249,7 +282,13 @@ def execute(
             snapshot = registry.load(config.source.user_agent)
 
             with FnetClient(config.source) as client:
-                scopes = sync_scopes(client, funds_file, snapshot, config, report)
+                # Comparing every resolved fund with the registry is local, but a
+                # hit costs a name search per missing entity, and a class that
+                # never resolves would cost one on every firing. The sweep is
+                # the profile that pays for that; the monitor keeps what it has.
+                scopes = sync_scopes(
+                    client, funds_file, snapshot, config, report, extend=not monitor
+                )
 
                 # A fund can leave the watch list by being edited out of
                 # funds.yaml rather than through `rm`, and its backlog would
@@ -347,7 +386,7 @@ def execute(
                 # run, and detective-only. Paying it on every firing of the
                 # frequent profile would spend the request budget on a check
                 # the daily sweep is there to make.
-                if not skip_audit and not monitor and not shutdown.requested:
+                if not monitor and not shutdown.requested:
                     report.audit = audit.run(client, repo, scopes, config.audit)
                     report.warnings.extend((report.audit or audit.AuditReport()).unmatched)
 

@@ -210,3 +210,108 @@ class TestEntityConsolidation:
         assert conflicts == 0
         assert entities[0].cnpj_confirmed is False
         assert entities[0].validated_at is None
+
+
+FUND_CNPJ = "08431747000106"
+CLASS_CNPJ = "57305969000198"
+CLASS_NAME = "CLASSE B DO FUNDO TESTE"
+CLASS_ID = 25258
+
+
+class _FundSnapshot:
+    """A registry listing one fund and the classes it has today."""
+
+    def __init__(self, *entities: RegistryEntity) -> None:
+        self.entities = list(entities)
+
+    def expand(self, cnpj: str):
+        del cnpj
+        return self.entities[0], self.entities
+
+    def lookup(self, cnpj: str):
+        return next((e for e in self.entities if e.cnpj == cnpj), None)
+
+
+def _registered(cnpj: str, name: str, kind: str) -> RegistryEntity:
+    return RegistryEntity(
+        cnpj=cnpj,
+        legal_name=name,
+        cvm_code="1",
+        situation="Em Funcionamento Normal",
+        kind=kind,
+        candidate_fnet_types=(REAL_ESTATE,),
+    )
+
+
+def _resolved_fund() -> Scope:
+    return Scope(
+        cnpj=FUND_CNPJ,
+        entities=[
+            Entity(cnpj=FUND_CNPJ, fundosnet_id=25256, cnpj_confirmed=True, kind="fund")
+        ],
+    )
+
+
+class TestExtendingAResolvedScope:
+    """The sweep picks up a class created after the fund was resolved.
+
+    Only the missing entity costs requests; what the scope already monitors is
+    neither searched for again nor stripped of its CNPJ confirmation.
+    """
+
+    def test_a_new_class_is_resolved_and_appended(self, config, fake_fnet) -> None:
+        fake_fnet.add_fund(CLASS_NAME, [{"id": CLASS_ID, "text": CLASS_NAME}])
+        fake_fnet.add_documents(CLASS_ID, [make_row(1001)])
+        snapshot = _FundSnapshot(
+            _registered(FUND_CNPJ, "FUNDO TESTE", "fund"),
+            _registered(CLASS_CNPJ, CLASS_NAME, "class"),
+        )
+        scope = _resolved_fund()
+
+        with _client(config, fake_fnet) as client:
+            added = resolver.extend_scope(client, snapshot, scope)
+
+        assert [e.fundosnet_id for e in added] == [CLASS_ID]
+        assert [e.fundosnet_id for e in scope.entities] == [25256, CLASS_ID]
+        assert scope.entities[0].cnpj_confirmed is True
+        assert scope.expansion.value == "complete"
+        searched = [e for e in fake_fnet.request_log if e.startswith("listarFundos")]
+        assert len(searched) == 1
+
+    def test_a_scope_missing_nothing_costs_no_request(self, config, fake_fnet) -> None:
+        snapshot = _FundSnapshot(_registered(FUND_CNPJ, "FUNDO TESTE", "fund"))
+        scope = _resolved_fund()
+
+        with _client(config, fake_fnet) as client:
+            assert resolver.extend_scope(client, snapshot, scope) == []
+
+        assert fake_fnet.request_log == []
+
+    def test_a_new_entity_on_a_monitored_id_is_refused(self, config, fake_fnet) -> None:
+        fake_fnet.add_fund(CLASS_NAME, [{"id": 25256, "text": CLASS_NAME}])
+        fake_fnet.add_documents(25256, [make_row(1001)])
+        snapshot = _FundSnapshot(
+            _registered(FUND_CNPJ, "FUNDO TESTE", "fund"),
+            _registered(CLASS_CNPJ, CLASS_NAME, "class"),
+        )
+        scope = _resolved_fund()
+
+        with _client(config, fake_fnet) as client:
+            assert resolver.extend_scope(client, snapshot, scope) == []
+
+        assert [e.cnpj for e in scope.entities] == [FUND_CNPJ]
+        assert scope.expansion.value == "partial"
+
+    def test_an_entity_deleted_by_hand_is_resolved_again(self) -> None:
+        # The remedy the audit names for a stale id: delete the entity, and
+        # the next sweep finds it missing.
+        snapshot = _FundSnapshot(
+            _registered(FUND_CNPJ, "FUNDO TESTE", "fund"),
+            _registered(CLASS_CNPJ, CLASS_NAME, "class"),
+        )
+        scope = _resolved_fund()
+        scope.entities.append(Entity(cnpj=CLASS_CNPJ, fundosnet_id=CLASS_ID))
+        assert resolver.missing_entities(snapshot, scope) == []
+
+        scope.entities.pop()
+        assert [e.cnpj for e in resolver.missing_entities(snapshot, scope)] == [CLASS_CNPJ]

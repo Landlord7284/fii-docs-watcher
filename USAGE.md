@@ -170,7 +170,8 @@ There are no credentials anywhere: the source is public and unauthenticated.
 
 `downloadDocumento` serves PDF and XML from the same endpoint. **By default only the PDF is
 archived**: this is a reading queue for people, and the XML is the same filing in a machine-readable
-shape — Pipeline B downloads its own, so keeping it here buys nothing unless you want it yourself.
+shape — the structured-filing history downloads its own, so keeping it here buys nothing unless
+you want it yourself.
 
 Ask for both:
 
@@ -198,20 +199,20 @@ Every command accepts `--config PATH` and `--verbose`, before or after the comma
 Runs the pipeline once and exits. **This is the only command a scheduler needs.**
 
 In order: reconcile whatever a previous run left half-done → refresh the CVM registry snapshot →
-resolve any scope that needs it → query the discovery window per entity → download what is
+resolve any fund that needs it, and any new share class the registry lists for a fund already
+resolved → query the discovery window per entity → download what is
 new → delete any version a re-filing has replaced → write the inbox index → purge past the frontier
 → run the global audit.
 
 ```bash
 fii-docs-watcher run
 fii-docs-watcher run --monitor      # the frequent profile
-fii-docs-watcher run --dry-run      # resolve scopes, stop before discovery
-fii-docs-watcher run --skip-audit
+fii-docs-watcher run --dry-run      # resolve the funds that need it, stop before discovery
 ```
 
 There are two profiles. Plain `run` sweeps `discovery.days` (which follows `retention.days` unless
 you say otherwise) and runs the global audit. `run --monitor` sweeps the narrower
-`discovery.monitor_days` and skips the audit. It also discovers differently: instead of querying
+`discovery.monitor_days` and skips the audit and the new-class check. It also discovers differently: instead of querying
 every fund, it reads the listing newest-first and queries only the funds that actually filed since
 its last firing — which is what makes it cheap, and why a fund the listing does not match waits for
 the sweep. Otherwise the two are the same: the same queue is drained, the same index written, and
@@ -244,7 +245,7 @@ CNPJ monitors the fund and its active classes. Registering a *class* CNPJ monito
 Fundos.NET can search by name but never returns a CNPJ. After you pick, it offers to set a ticker.
 
 `add` writes the watch list and returns; it names the fund and the entities it covers, and the
-next `run` resolves their Fundos.NET ids. Use [`resolve`](#resolve) to do that straight away.
+next `run` resolves their Fundos.NET ids. `run --dry-run` does that straight away, and nothing else.
 
 Real-estate funds (FII) and FIAGRO can be registered.
 
@@ -346,25 +347,13 @@ was downloaded; only future downloads use the new one.
 An empty ticker is filled by `history sync` from the fund's own distribution notice. One you set is
 never replaced; a disagreement is logged as a warning.
 
-### `resolve`
-
-Re-runs CNPJ → entities → Fundos.NET id and writes the result back to `funds.yaml`, refreshing the
-CVM registry first.
-
-```bash
-fii-docs-watcher resolve          # only unresolved scopes
-fii-docs-watcher resolve --all    # every scope
-```
-
-Use it after a fund is renamed, after a new share class appears, or when `audit` reports a document
-that discovery did not capture.
-
 ### `status`
 
 Retention window, both discovery windows and which profile sweeps each, document counts by state,
 the monitor's listing cursor per fund type, and any entity whose last complete scan predates the
 retention frontier — documents in such a gap were published and purged without ever being seen, and
-cannot be recovered.
+cannot be recovered. Then the structured filings: how many are stored per type, how many wait to
+download, and when they were last synced (`history status` has the per-fund detail).
 
 States: `discovered` (queued) · `downloading` (in flight) · `available` (on disk) · `failed` (will
 retry) · `skipped` (not a configured format) · `abandoned` (its fund was removed from the watch
@@ -413,15 +402,17 @@ manual refresh. Set `history.enabled = false` to keep `run` to the documents alo
 
 ### `reconcile`, `purge`, `audit`
 
-`run` does all three at the right moment; these expose them individually.
+`run` does all three at the right moment; these expose them individually. `reconcile` and `purge`
+wait for no run: while one holds the lock they exit with code 3 and change nothing.
 
 - **`reconcile`** — settle anything an interrupted run left behind and sweep orphaned `.part`
   files. A file whose bytes still validate is adopted rather than downloaded again.
 - **`purge`** — delete date directories older than the frontier now.
 - **`audit`** — scan the global listing for documents whose fund name matches a monitored scope but
   which discovery did not capture. **Detective only:** it never files a document and never fails
-  the job. A hit means a scope needs revalidating. It honours `audit.frequency`, so with `weekly`
-  or `never` set it may report that it is disabled rather than scanning.
+  the job. Run by hand it always scans; `audit.frequency` is the sweep's cadence. The sweep already
+  adds share classes the CVM registry lists, so a hit usually means a stale Fundos.NET id: delete
+  that entity from `funds.yaml` and the next `run` resolves it again.
 
 ---
 
@@ -495,13 +486,14 @@ killed hard does not leave a lock behind: the lock is held by the kernel for as 
 lives, so it is gone the moment the process is. `watcher.lock` stays in `data_root` as an empty
 file between runs; that is not a held lock and there is never a reason to delete it by hand.
 
-**A scope stays `UNRESOLVED`** — run `fii-docs-watcher resolve` and read the log. Common causes: the
+**A scope stays `UNRESOLVED`** — run `fii-docs-watcher run --dry-run` and read the log. Common causes: the
 CNPJ is not a registered FII in the CVM registry, or the CVM registry could not be downloaded (in
 which case already-resolved funds keep working and only new registrations are blocked).
 
 **A `CRITICAL` about CNPJ divergence** — a document arrived whose CNPJ matches no entity of the
 scope it was filed under, which means the name → id resolution may have picked the wrong fund. The
-document is not archived. Run `resolve --all` and check the entities.
+document is not archived. Check the entities with `list`, delete the wrong one from `funds.yaml`,
+and the next `run` resolves it again.
 
 **Documents appear in `status` as `failed`** — transient failures are retried on later runs, up to
 five attempts per document. Persistent ones are usually content that failed validation; run with

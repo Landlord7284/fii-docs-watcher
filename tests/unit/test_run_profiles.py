@@ -173,17 +173,10 @@ class TestTheMonitorDoesNotAudit:
 
         assert seen["audits"] == 0
 
-    def test_skip_audit_still_works_for_the_sweep(self, profiled) -> None:
-        config, seen = profiled
-
-        run.execute(config, skip_audit=True)
-
-        assert seen["audits"] == 0
-
 
 class TestTheFlagReachesTheRun:
     def _namespace(self, **overrides: object) -> argparse.Namespace:
-        defaults = {"monitor": False, "dry_run": False, "skip_audit": False}
+        defaults = {"monitor": False, "dry_run": False}
         return argparse.Namespace(**{**defaults, **overrides})
 
     @pytest.fixture
@@ -214,12 +207,17 @@ class TestTheFlagReachesTheRun:
     def test_the_parser_defaults_to_the_sweep(self) -> None:
         assert cli.build_parser().parse_args(["run"]).monitor is False
 
+    def test_the_audit_is_not_switched_off_by_a_flag(self) -> None:
+        # Whether the sweep audits is [audit].frequency's to say, and nothing else's.
+        with pytest.raises(SystemExit):
+            cli.build_parser().parse_args(["run", "--skip-audit"])
+
 
 class TestTheSweepRunsPipelineB:
     """`run` syncs the structured filings after the documents -- the sweep only."""
 
     def _namespace(self, **overrides: object) -> argparse.Namespace:
-        defaults = {"monitor": False, "dry_run": False, "skip_audit": False}
+        defaults = {"monitor": False, "dry_run": False}
         return argparse.Namespace(**{**defaults, **overrides})
 
     @pytest.fixture

@@ -5,11 +5,14 @@ because registering a fund, inspecting what was resolved and checking the
 environment are things a person does interactively, and forcing them through a
 full run would be both slow and confusing.
 
-The registration split is deliberate: this command accepts a partial name
-because a human is present to disambiguate, while hand-editing funds.yaml
-accepts a CNPJ only. FII names collide constantly, and the robot runs
-unattended -- a fuzzy match with nobody to confirm it is a silent misfiling
-waiting to happen.
+A query is matched as an exact identifier first (ticker, CNPJ) and as part of a
+name only when no identifier fits. FII names collide constantly, so part of a
+name never acts on its own: a person chooses or confirms, and without a terminal
+it is refused with the identifiers to use instead. Hand-editing funds.yaml
+accepts a CNPJ only, for the same reason.
+
+A query that cannot be settled is an answer to whoever typed it, not an event of
+the archive: it is a plain `error:` line on stderr, never a log record.
 """
 
 from __future__ import annotations
@@ -17,9 +20,10 @@ from __future__ import annotations
 import argparse
 import contextlib
 import logging
+import re
 import shutil
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -40,7 +44,7 @@ from .logging_setup import configure
 from .manifest.db import connect
 from .manifest.repo import ManifestRepo
 from .run import ExitCode, RunReport, execute, prepare_roots
-from .scope.cnpj import format_masked, is_valid, normalize
+from .scope.cnpj import format_masked, parse_typed, typed_digits
 from .scope.models import Scope, ScopeMode
 from .scope.yaml_store import FundsFile
 from .text import fold_name
@@ -53,61 +57,78 @@ Handler = Callable[[Config, argparse.Namespace], int]
 
 log = logging.getLogger(__name__)
 
-MAIN_EPILOG = """\
-Typical use:
+# The commands as the help lists them: by how often they are typed.
+_COMMAND_GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
+    (
+        "Everyday",
+        (
+            ("run", "one complete pass (--monitor: the narrower, frequent one)"),
+            ("status", "what the archive and the structured filings hold"),
+            ("list", "show the registered funds"),
+            ("add", "follow a fund"),
+            ("rm", "stop following a fund"),
+            ("ticker", "set or clear a fund's ticker"),
+        ),
+    ),
+    (
+        "Setup and maintenance",
+        (
+            ("doctor", "check the configuration, the roots and both sources"),
+            ("history", "structured filings: sync, report, status"),
+            ("audit", "look for documents the sweep did not capture"),
+            ("reconcile", "repair what an interrupted run left"),
+            ("purge", "delete what aged out of the retention window"),
+        ),
+    ),
+)
 
-  cp config.example.toml config.toml     copy and edit the roots
-  fii-docs-watcher doctor                check the environment
-  fii-docs-watcher add --name "kinea"    register a fund
-  fii-docs-watcher run                   do the work (schedule this daily)
+_COMMAND_HELP = {name: text for _, commands in _COMMAND_GROUPS for name, text in commands}
 
-  fii-docs-watcher list kinea            find a registered fund
-  fii-docs-watcher ticker kinea          annotate it with a B3 ticker
-  fii-docs-watcher rm kinea              stop following it
-  fii-docs-watcher status                what is in the archive
-  fii-docs-watcher history sync          structured filings: history, cards, reports
+_EXAMPLES = """\
+Examples:
+  fii-docs-watcher add 08.431.747/0001-06 --ticker HGBS11
+  fii-docs-watcher add "kinea renda"
+  fii-docs-watcher list kinea
+  fii-docs-watcher rm HGBS11
 
-Configuration is discovered automatically, so --config is rarely needed:
-  --config PATH, then $FII_WATCHER_CONFIG, then ./config.toml,
-  ./fii-docs-watcher.toml, ~/.config/fii-docs-watcher/config.toml.
-If none is found the built-in defaults are used and a warning says so.
+Exit codes: 0 clean, 1 isolated failures, 2 invalid configuration or arguments,
+3 another run is in progress.
 
-Any value except [source].timezone can be overridden by environment:
-FII_WATCHER_<SECTION>_<KEY>, for example FII_WATCHER_RETENTION_DAYS=14.
-
-Exit codes:
-  0  clean
-  1  ran, but something failed in isolation and was skipped
-  2  invalid configuration or arguments
-  3  another instance holds the lock
-
-Full reference: USAGE.md
+`COMMAND --help` describes one command. Full reference: USAGE.md
 """
+
+
+def _overview() -> str:
+    """What the program is and its commands, which argparse can only list flat."""
+    width = max(map(len, _COMMAND_HELP))
+    lines = ["Reading queue for FII and FIAGRO documents published on Fundos.NET."]
+    for title, commands in _COMMAND_GROUPS:
+        lines += ["", f"{title}:"]
+        lines += [f"  {name:<{width}}  {text}" for name, text in commands]
+    return "\n".join(lines)
 
 
 def _add_command(
     sub: argparse._SubParsersAction,
     common: argparse.ArgumentParser,
     name: str,
-    help_text: str,
     *,
     handler: Handler | None = None,
-    description: str = "",
+    description: str,
     epilog: str = "",
 ) -> argparse.ArgumentParser:
-    # `help` is the one-liner in the command list; `description` is what
-    # `<command> --help` shows. Without the second, each subcommand's own help
-    # page is a bare usage line. A command with subcommands of its own has no
-    # handler: argparse requires one of them, and each sets its own.
+    # Without a handler of its own, a command only groups others: typed alone it
+    # prints its help, which `main` finds through `help_parser`.
     parser = sub.add_parser(
         name,
-        help=help_text,
-        description=description or help_text,
+        description=description,
         epilog=epilog,
         formatter_class=argparse.RawDescriptionHelpFormatter,
         parents=[common],
     )
-    if handler is not None:
+    if handler is None:
+        parser.set_defaults(help_parser=parser)
+    else:
         parser.set_defaults(handler=handler)
     return parser
 
@@ -123,21 +144,23 @@ def build_parser() -> argparse.ArgumentParser:
         "-c",
         "--config",
         type=Path,
+        metavar="PATH",
         default=argparse.SUPPRESS,
-        help="path to the TOML configuration file",
+        help="configuration file; also $FII_WATCHER_CONFIG",
     )
     common.add_argument(
         "-v",
         "--verbose",
         action="store_true",
         default=argparse.SUPPRESS,
-        help="log at DEBUG level regardless of the config",
+        help="log at DEBUG level",
     )
 
     parser = argparse.ArgumentParser(
         prog="fii-docs-watcher",
-        description="Download FII documents from Fundos.NET into a sliding N-day archive.",
-        epilog=MAIN_EPILOG,
+        usage="%(prog)s [-h] [--version] [-c PATH] [-v] COMMAND ...",
+        description=_overview(),
+        epilog=_EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter,
         parents=[common],
     )
@@ -146,50 +169,29 @@ def build_parser() -> argparse.ArgumentParser:
     # copying them, so setting a default on the parent would overwrite the
     # SUPPRESS sentinel on every subparser too, and the flag would stop working
     # before the subcommand. The fallback is applied after parsing instead.
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(
+        dest="command", prog=parser.prog, metavar="COMMAND", help=argparse.SUPPRESS
+    )
 
-    def add_command(name: str, help_text: str, **kwargs) -> argparse.ArgumentParser:
-        return _add_command(sub, common, name, help_text, **kwargs)
+    def add_command(name: str, **kwargs) -> argparse.ArgumentParser:
+        return _add_command(sub, common, name, **kwargs)
 
     run_cmd = add_command(
         "run",
-        "run the pipeline once (the canonical mode)",
         handler=cmd_run,
         description=(
-            "Run the whole pipeline once and exit. This is the only command a scheduler\n"
-            "needs; everything else is for setting up and inspecting.\n\n"
-            "In order: reconcile anything a previous run left half-done, refresh the CVM\n"
-            "registry snapshot, resolve any fund that needs it (and any new share class\n"
-            "the registry lists for one already resolved), query the discovery window per\n"
-            "entity, download what is new, delete any version a re-filing has\n"
-            "replaced, write the inbox index, purge past the frontier, then run the global\n"
-            "audit. Then, once the documents are done, bring the structured filings'\n"
-            "history up to date (`history sync`), unless [history].enabled is false.\n\n"
-            "There are two profiles. Plain `run` sweeps [discovery].days per entity, which\n"
-            "follows [retention].days unless the config says otherwise. `run --monitor`\n"
-            "reads the listing newest-first over [discovery].monitor_days, stops at what a\n"
-            "cursor already accounted for, and queries per entity only the funds that\n"
-            "actually filed -- so a firing costs about one request however long the watch\n"
-            "list is. It also skips new share classes, the global audit and the\n"
-            "structured filings.\n"
-            "Everything else is the same in both.\n\n"
-            "Safe to run as often as you like: rediscovering a document updates its status\n"
-            "and never downloads it again."
-        ),
-        epilog=(
-            "Note: this source answers in either ~0.3s or ~60s, so a run with several\n"
-            "entities taking minutes is normal, not stuck. Progress is logged per step."
+            "One complete pass over every registered fund, then exit. The only command a\n"
+            "scheduler needs, and safe to repeat.\n\n"
+            "Schedule both profiles: `run` once a day, which covers [discovery].days, audits\n"
+            "the result and updates the structured filings; and `run --monitor` as often as\n"
+            "you like, which covers [discovery].monitor_days and skips those extras.\n\n"
+            "Taking minutes is normal: the source answers in about 0.3s or about 60s."
         ),
     )
     # A profile, never a number: a cron line says which profile sweeps, so
     # retuning how many days it covers stays an edit to the config file.
     run_cmd.add_argument(
-        "--monitor",
-        action="store_true",
-        help=(
-            "the frequent profile: gate per-entity queries through a newest-first "
-            "listing read over [discovery].monitor_days, and skip the audit"
-        ),
+        "--monitor", action="store_true", help="the frequent profile: narrower and cheaper"
     )
     run_cmd.add_argument(
         "--dry-run",
@@ -197,197 +199,153 @@ def build_parser() -> argparse.ArgumentParser:
         help="resolve the funds that need it, then stop before discovery",
     )
 
+    add_command(
+        "status",
+        handler=cmd_status,
+        description=(
+            "Show the windows, the documents by state, gaps no run covered, and what the\n"
+            "structured filings hold (`history status` has it per fund)."
+        ),
+    )
+
+    list_cmd = add_command(
+        "list",
+        handler=cmd_list,
+        description="Show the registered funds, or only the ones QUERY matches.",
+        epilog="Examples:\n  fii-docs-watcher list\n  fii-docs-watcher list HGBS11\n"
+        '  fii-docs-watcher list "kinea renda"\n',
+    )
+    list_cmd.add_argument(
+        "query",
+        nargs="?",
+        metavar="QUERY",
+        help="ticker or CNPJ; failing those, part of the name or of the CNPJ",
+    )
+
     add_cmd = add_command(
         "add",
-        "register a fund to monitor",
         handler=cmd_add,
         description=(
-            "Register a fund by CNPJ, or search for one by name and pick from the matches.\n\n"
-            "You give one CNPJ; the robot works out the rest. Since RCVM 175 a fund's\n"
-            "documents may be filed by its share classes, each with its own CNPJ and its own\n"
-            "Fundos.NET id, so registering a fund CNPJ monitors the fund and its active\n"
-            "classes. Registering a class CNPJ monitors only that class."
+            "Follow a fund, by CNPJ or by part of its name. When several names match you\n"
+            "choose from the list. Repeating it on a registered fund changes only the\n"
+            "options given.\n\n"
+            "A fund's CNPJ covers its share classes too; a class's CNPJ covers that class."
         ),
         epilog=(
             "Examples:\n"
-            "  fii-docs-watcher add --cnpj 08.431.747/0001-06 --ticker HGBS11\n"
-            '  fii-docs-watcher add --name "kinea renda"\n'
+            "  fii-docs-watcher add 08.431.747/0001-06 --ticker HGBS11\n"
+            "  fii-docs-watcher add 08431747000106\n"
+            '  fii-docs-watcher add "kinea renda"\n'
         ),
     )
-    group = add_cmd.add_argument_group("identify the fund")
-    group.add_argument("--cnpj", help="CNPJ, with or without punctuation")
-    group.add_argument("--name", help="partial name; you will be asked to choose")
-    add_cmd.add_argument("--ticker", help="optional B3 ticker, used only for filenames")
+    add_cmd.usage = (
+        "%(prog)s [-h] [-c PATH] [-v] [--ticker TICKER] [--this-entity-only]\n"
+        "       (QUERY | --cnpj CNPJ | --name TEXT)"
+    )
+    add_cmd.add_argument(
+        "query", nargs="?", metavar="QUERY", help="CNPJ, with or without punctuation, or a name"
+    )
+    add_cmd.add_argument("--cnpj", metavar="CNPJ", help="read it as a CNPJ only")
+    add_cmd.add_argument("--name", metavar="TEXT", help="search names only")
+    add_cmd.add_argument("--ticker", metavar="TICKER", help="B3 ticker, the prefix of filenames")
     add_cmd.add_argument(
         "--this-entity-only",
         action="store_true",
-        help="monitor only this entity, not the fund's other classes",
-    )
-    list_cmd = add_command(
-        "list",
-        "show registered funds, optionally narrowed by a search term",
-        handler=cmd_list,
-        description=(
-            "List registered funds with their resolved entities.\n\n"
-            "With a QUERY, only matching funds are shown. The search covers the ticker, the\n"
-            "legal name, the Fundos.NET description and the CNPJ digits, ignoring accents,\n"
-            "case and punctuation."
-        ),
-        epilog="Examples:\n  fii-docs-watcher list\n  fii-docs-watcher list kinea\n"
-        "  fii-docs-watcher list 08431747\n",
-    )
-    list_cmd.add_argument(
-        "query", nargs="?", metavar="QUERY", help="narrow the listing to matching funds"
+        help="follow only this entity, not the fund's other classes",
     )
 
     rm_cmd = add_command(
         "rm",
-        "stop following a fund and remove it from the watch list",
         handler=cmd_rm,
         description=(
-            "Remove a fund from the watch list, so it is no longer queried.\n\n"
-            "Documents already in the archive stay where they are by default and age out\n"
-            "through the normal retention window; anything discovered but not yet\n"
-            "downloaded is stood down so it is never fetched. Pass --delete-documents to\n"
-            "remove the archived files immediately instead.\n\n"
-            "Manifest rows are kept either way -- they are a record of what the source\n"
-            "published while you were following the fund, and cost almost nothing.\n\n"
-            "The previous watch list is saved as funds.yaml.bak, which is the undo."
+            "Stop following a fund. Its archived files stay and age out normally unless\n"
+            "--delete-documents is given; whatever was still queued is not downloaded.\n\n"
+            "The previous list is kept as funds.yaml.bak."
         ),
         epilog=(
             "Examples:\n"
-            "  fii-docs-watcher rm kinea                     # pick, confirm\n"
-            "  fii-docs-watcher rm 12005956 --yes            # no prompt\n"
-            "  fii-docs-watcher rm kinea --yes --delete-documents\n"
+            "  fii-docs-watcher rm HGBS11\n"
+            "  fii-docs-watcher rm 08431747 --yes            # no question asked\n"
+            '  fii-docs-watcher rm "kinea renda"             # choose or confirm\n'
         ),
     )
-    rm_cmd.add_argument("query", metavar="QUERY", help="search term identifying the fund")
-    rm_cmd.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
+    rm_cmd.add_argument(
+        "query",
+        metavar="QUERY",
+        help="ticker or CNPJ; failing those, part of the name, which is always confirmed",
+    )
+    rm_cmd.add_argument(
+        "-y", "--yes", action="store_true", help="do not ask; needs the exact ticker or CNPJ"
+    )
     rm_cmd.add_argument(
         "--delete-documents",
         action="store_true",
-        help="also delete this fund's files from the archive now",
+        help="also delete the fund's downloaded documents now",
     )
 
     ticker_cmd = add_command(
         "ticker",
-        "set or clear the ticker on an already-registered fund",
         handler=cmd_ticker,
         description=(
-            "Attach a B3 ticker to a fund you already registered.\n\n"
-            "The ticker is your annotation, used as the prefix of downloaded filenames.\n"
-            "Left empty, `history sync` fills it from the fund's own distribution notice;\n"
-            "one you set is never replaced.\n\n"
-            "Existing files are never renamed -- a filename records the prefix that was true\n"
-            "when it was downloaded. Only future downloads use the new one."
+            "Set or clear the ticker of a registered fund. Without --set or --clear it asks.\n\n"
+            "The ticker is the prefix of the files downloaded from now on; existing files are\n"
+            "not renamed. An empty one is filled by `history sync` when the fund reports it."
         ),
         epilog=(
             "Examples:\n"
-            "  fii-docs-watcher ticker kinea              # pick and prompt\n"
-            "  fii-docs-watcher ticker kinea --set KNRI11 # non-interactive\n"
-            "  fii-docs-watcher ticker kinea --clear\n"
+            "  fii-docs-watcher ticker 12005956 --set KNRI11\n"
+            '  fii-docs-watcher ticker "kinea renda"\n'
+            "  fii-docs-watcher ticker KNRI11 --clear\n"
         ),
     )
-    ticker_cmd.add_argument("query", metavar="QUERY", help="search term identifying the fund")
-    ticker_cmd.add_argument("--set", metavar="TICKER", help="set this ticker without prompting")
-    ticker_cmd.add_argument("--clear", action="store_true", help="remove the ticker")
+    ticker_cmd.add_argument(
+        "query",
+        metavar="QUERY",
+        help="ticker or CNPJ; failing those, part of the name, which is always confirmed",
+    )
+    change = ticker_cmd.add_mutually_exclusive_group()
+    change.add_argument("--set", metavar="TICKER", help="set this ticker without prompting")
+    change.add_argument("--clear", action="store_true", help="remove the ticker")
 
     add_command(
-        "reconcile",
-        "heal intermediate states and sweep stale staging files",
-        handler=cmd_reconcile,
-        description=(
-            "Settle anything an interrupted run left behind, then remove orphaned .part\n"
-            "files. `run` does this automatically at startup; this exposes it on its own.\n\n"
-            "A file whose bytes still validate is adopted into the archive rather than\n"
-            "downloaded again; one that is missing or corrupt goes back into the queue.\n\n"
-            "Refused while a run is in progress: a document it is downloading looks exactly\n"
-            "like one a crash left behind."
-        ),
-    )
-    add_command(
-        "purge",
-        "apply the retention frontier now",
-        handler=cmd_purge,
-        description=(
-            "Delete date directories older than today - (N - 1), where N is\n"
-            "[retention].days. `run` does this at the end of every run.\n\n"
-            "Manifest rows are kept and marked purged: knowing a document existed is cheap\n"
-            "and useful, and only the file is temporary."
-        ),
-    )
-    add_command(
-        "audit",
-        "run the global-listing cross-check now",
-        handler=cmd_audit,
-        description=(
-            "Scan the global listing and report documents whose fund name matches a\n"
-            "monitored scope but which per-entity discovery did not capture. Runs whatever\n"
-            "[audit].frequency says: that setting is the sweep's cadence, not this command's.\n\n"
-            "Detective only. It never files a document -- routing by name is precisely the\n"
-            "silent failure this design exists to avoid -- and never fails the job. A hit\n"
-            "the sweep's own class check did not explain is usually a stale Fundos.NET id."
-        ),
-    )
-    add_command(
-        "status",
-        "summarise the archive and the structured filings",
-        handler=cmd_status,
-        description=(
-            "Show the retention window, document counts by state, and any entity whose last\n"
-            "complete scan predates the retention frontier (documents in such a gap were\n"
-            "published and purged without ever being seen, and cannot be recovered).\n"
-            "Then what the structured-filing history holds, per filing type; `history status`\n"
-            "breaks it down per fund."
-        ),
-    )
-    add_command(
         "doctor",
-        "check the environment before a first run",
         handler=cmd_doctor,
         description=(
-            "Verify everything a run depends on: which config file was resolved, both roots\n"
-            "writable, staging on the same filesystem as the archive (or `rename` would not\n"
-            "be atomic), the manifest openable, and both sources reachable.\n\n"
-            "Run this first on a new machine."
+            "Check everything a run depends on: which configuration file is in use, both\n"
+            "roots, both databases, Fundos.NET and the CVM registry. Run it first on a new\n"
+            "machine."
         ),
     )
 
     history_cmd = add_command(
         "history",
-        "structured filings: permanent history, daily cards, evolutionary reports",
         description=(
-            "Keeps a permanent per-fund history of the four structured\n"
-            "filings -- Rendimentos e Amortizacoes, Informe Mensal, Trimestral and Anual\n"
-            "Estruturado -- read from their Fundos.NET XML.\n\n"
-            "`history sync` downloads what is new, newest first, and writes a readable PDF\n"
-            "card into the day folder for each new filing inside the retention window,\n"
-            "plus evolution reports under _reports/ (a PDF per fund, one CSV for all). Depth is\n"
-            "[history].months, or `history_months:` on a fund in funds.yaml.\n\n"
-            "`run` (the sweep) runs a sync after the documents when [history].enabled is\n"
-            "true, the default; this command is for a first backfill or a manual refresh.\n"
-            "It has its own database (history.sqlite, never purged) and its own lock."
+            "The structured filings: Rendimentos e Amortizacoes and the Informes Mensal,\n"
+            "Trimestral and Anual, kept permanently.\n\n"
+            "  sync    download what is new, write cards and reports\n"
+            "  report  rewrite the reports from what is stored, without the network\n"
+            "  status  what is stored, per fund and filing type\n\n"
+            "`run` already does a sync; use this for a first backfill or a manual refresh."
         ),
         epilog=(
             "Examples:\n"
             "  fii-docs-watcher history sync\n"
-            "  fii-docs-watcher history sync --max-downloads 20   # spread a backfill\n"
-            "  fii-docs-watcher history report\n"
-            "  fii-docs-watcher history status\n"
+            "  fii-docs-watcher history sync --max-downloads 20\n"
         ),
     )
-    history_sub = history_cmd.add_subparsers(dest="history_command", required=True)
+    history_cmd.usage = "%(prog)s [-h] [-c PATH] [-v] COMMAND ..."
+    history_sub = history_cmd.add_subparsers(
+        dest="history_command", prog=history_cmd.prog, metavar="COMMAND", help=argparse.SUPPRESS
+    )
     history_sync = _add_command(
         history_sub,
         common,
         "sync",
-        "download new filings, write cards and reports",
         handler=cmd_history_sync,
         description=(
-            "Bring the history up to date. The first sync of a fund backfills its whole\n"
-            "depth; later ones rescan the last [history].revalidate_months, which also\n"
-            "catches re-filings and filings the source withdrew. Resumable: an interrupted\n"
-            "sync picks up where it stopped."
+            "Download the filings that are new, newest first, then write the cards and\n"
+            "reports. The first sync of a fund fetches [history].months and can take a while;\n"
+            "an interrupted one resumes where it stopped."
         ),
     )
     history_sync.add_argument(
@@ -400,25 +358,39 @@ def build_parser() -> argparse.ArgumentParser:
         history_sub,
         common,
         "report",
-        "regenerate the evolution reports from what is stored",
         handler=cmd_history_report,
-        description=(
-            "Rewrite every fund's evolution PDF and the all-funds CSVs under _reports/ from\n"
-            "the stored filings. Never touches the network."
-        ),
+        description="Rewrite the files under _reports/ from what is stored. Uses no network.",
     )
     _add_command(
         history_sub,
         common,
         "status",
-        "what the history holds, per fund and filing type",
         handler=cmd_history_status,
-        description=(
-            "Per fund: how far back the history reaches, when it was last synced, and how\n"
-            "many filings of each type are stored, waiting to download, or retired."
-        ),
+        description="What is stored, waiting and retired, per fund and filing type.",
     )
 
+    add_command(
+        "audit",
+        handler=cmd_audit,
+        description=(
+            "Look through the source's whole listing for documents of a registered fund that\n"
+            "were not captured. It only reports; it never downloads. `run` already does this,\n"
+            "at the pace of [audit].frequency."
+        ),
+    )
+    add_command(
+        "reconcile",
+        handler=cmd_reconcile,
+        description="Repair what an interrupted run left. `run` already does this when it starts.",
+    )
+    add_command(
+        "purge",
+        handler=cmd_purge,
+        description=(
+            "Delete the date directories older than [retention].days. `run` already does\n"
+            "this; use it to apply a shorter window without a sweep."
+        ),
+    )
     return parser
 
 
@@ -491,37 +463,57 @@ def _registered(config: Config) -> tuple[FundsFile, list[Scope]]:
     funds_file = FundsFile.load(config.paths.funds_file)
     scopes = funds_file.scopes()
     if not scopes:
-        print("No funds registered. Add one with `fii-docs-watcher add --cnpj ...`.")
+        print("No funds registered. Add one with `fii-docs-watcher add`.")
     return funds_file, scopes
 
 
-def _pick(heading: str, lines: list[str], prompt: str) -> int | None:
-    """Ask a person to choose one of `lines` by number; None when nobody chose.
+class _Cancelled(Exception):
+    """The person was asked and declined. Nothing was changed and nothing failed."""
 
-    Refuses rather than blocks without a terminal: a scheduled invocation must
-    never wait on input that cannot come.
+
+class _Refused(Exception):
+    """The arguments do not settle what to do. Carries the lines that help fix them."""
+
+    def __init__(self, message: str, lines: Sequence[str] = ()) -> None:
+        super().__init__(message)
+        self.lines = tuple(lines)
+
+
+def _has_a_human() -> bool:
+    """Whether somebody can both read a question and answer it.
+
+    A scheduled invocation must never wait on input that cannot come, and with
+    stdout redirected the question itself would go unseen.
     """
-    print(f"\n{heading}\n")
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _ask(prompt: str) -> str:
+    try:
+        return input(prompt).strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        raise _Cancelled from None
+
+
+def _confirm(question: str) -> None:
+    if _ask(f"{question} [y/N] ").lower() not in {"y", "yes"}:
+        raise _Cancelled
+
+
+def _pick(heading: str, lines: Sequence[str]) -> int:
+    """The index of the line a person chooses. Only call it when there is one."""
+    print(f"{heading}\n")
     for position, line in enumerate(lines, start=1):
         print(f"  {position:2}. {line}")
-
-    if not sys.stdin.isatty():
-        print(
-            "\nerror: there is no terminal to choose on; narrow the search term",
-            file=sys.stderr,
-        )
-        return None
-    try:
-        raw = input(f"\n{prompt} (blank to cancel): ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print("\nCancelled.", file=sys.stderr)
-        return None
-    if not raw:
-        return None
-    if not raw.isdigit() or not 1 <= int(raw) <= len(lines):
-        print(f"error: {raw!r} is not one of the listed numbers", file=sys.stderr)
-        return None
-    return int(raw) - 1
+    print()
+    while True:
+        answer = _ask(f"Choose 1-{len(lines)}, or Enter to cancel: ")
+        if not answer:
+            raise _Cancelled
+        if answer.isdecimal() and 1 <= int(answer) <= len(lines):
+            return int(answer) - 1
+        print(f"  {answer!r} is not one of the choices")
 
 
 # --------------------------------------------------------------------- commands
@@ -570,12 +562,11 @@ def _run_history(config: Config) -> int:
 
 
 def cmd_add(config: Config, args: argparse.Namespace) -> int:
-    if not args.cnpj and not args.name:
-        print("error: give either --cnpj or --name", file=sys.stderr)
-        return ExitCode.CONFIG
+    by_cnpj, term = _add_query(args)
+    # Checked before the registry loads: a typo should not wait on a download.
+    cnpj = _typed_cnpj(term) if by_cnpj else None
 
     funds_file = FundsFile.load(config.paths.funds_file)
-    mode = ScopeMode.THIS_ENTITY_ONLY if args.this_entity_only else ScopeMode.FUND_AND_CLASSES
 
     # `add` writes the watch list and stops there; it never queries Fundos.NET.
     # Turning a CNPJ into Fundos.NET ids costs one query per class against a
@@ -583,72 +574,96 @@ def cmd_add(config: Config, args: argparse.Namespace) -> int:
     # registering a fund used to mean waiting on what is really the next run's
     # work -- and the next run resolves every unresolved scope anyway. The CVM
     # registry is still read, because it is a local file once cached: it names
-    # back what was just registered and catches a mistyped CNPJ on the spot.
+    # back what was just registered.
     snapshot = RegistryCache(config.cvm, config.paths.cvm_cache).load(config.source.user_agent)
+    if cnpj is None:
+        cnpj = _choose_by_name(snapshot, term)
 
-    cnpj_input = args.cnpj
-    ticker = args.ticker
-    if cnpj_input is None:
-        if snapshot is None:
-            print(
-                "error: the CVM registry is unavailable, so names cannot be searched. "
-                "Register by CNPJ instead: --cnpj ...",
-                file=sys.stderr,
-            )
-            return ExitCode.CONFIG
-        cnpj_input = _choose_by_name(snapshot, args.name)
-        if cnpj_input is None:
-            return ExitCode.CONFIG
-        # Having just picked a fund by name, being asked for its ticker is the
-        # natural next question. Only when one was not already given, and only
-        # with a terminal present -- a scheduled run must never block on input.
-        if ticker is None and sys.stdin.isatty():
-            try:
-                ticker = input("Ticker (optional, Enter to skip): ").strip() or None
-            except (EOFError, KeyboardInterrupt):
-                ticker = None
+    ticker = (args.ticker or "").strip() or None
+    registered = next((s for s in funds_file.scopes() if s.normalized_cnpj == cnpj), None)
+    if registered is not None:
+        return _update_registered(config, funds_file, registered, ticker, args.this_entity_only)
 
-    normalized = normalize(cnpj_input)
-    if normalized is None:
-        print(f"error: {cnpj_input!r} is not a usable CNPJ", file=sys.stderr)
-        return ExitCode.CONFIG
-    if not is_valid(normalized):
-        # A warning, not a refusal: the check digits catch typos, but the user
-        # may legitimately know better than this arithmetic.
-        print(f"warning: {format_masked(normalized)} fails the CNPJ check digits", file=sys.stderr)
+    # Having just picked a fund by name, being asked for its ticker is the
+    # natural next question.
+    if not by_cnpj and ticker is None and _has_a_human():
+        ticker = _ask("Ticker (optional, Enter to skip): ") or None
 
-    scope = Scope(cnpj=cnpj_input, mode=mode, ticker=ticker)
-
-    if not funds_file.add_scope(scope):
-        # Already registered. Re-running `add` to attach a ticker is a natural
-        # thing to do, so apply what was asked for rather than reporting the
-        # duplicate and dropping the flag on the floor.
-        if funds_file.update_user_fields(scope):
-            funds_file.save(backup=config.paths.funds_backup)
-            print(f"{format_masked(normalized)} was already registered; updated it.")
-            if ticker:
-                print(f"  ticker set to {ticker}")
-        else:
-            print(f"{format_masked(normalized)} is already registered; nothing to change.")
-        return ExitCode.OK
-
+    scope = Scope(
+        # As typed, unless a leading zero was lost on the way here.
+        cnpj=term.strip() if by_cnpj and typed_digits(term) == cnpj else cnpj,
+        mode=ScopeMode.THIS_ENTITY_ONLY if args.this_entity_only else ScopeMode.FUND_AND_CLASSES,
+        ticker=ticker,
+    )
+    funds_file.add_scope(scope)
     pending = _describe_from_registry(scope, snapshot) if snapshot is not None else []
     funds_file.update_scope(scope)
     funds_file.save(backup=config.paths.funds_backup)
 
-    print(f"Registered {scope.label} ({format_masked(normalized)}).")
-    if scope.legal_name and scope.legal_name != scope.label:
-        print(f"  {scope.legal_name}")
+    print(f"Registered {_describe_scope(scope)}")
     if scope.cvm_status:
         print(f"  CVM {scope.cvm_code}, {scope.cvm_status}")
     # A monoclass fund is its own only entity, so listing it would just repeat
-    # the two lines above. Several classes are worth spelling out: one CNPJ was
+    # the line above. Several classes are worth spelling out: one CNPJ was
     # typed and more than one thing is now being watched because of it.
     if len(pending) > 1:
         print(f"  {len(pending)} entities to monitor:")
         for entity in pending:
             print(f"    {format_masked(entity.cnpj)}  {entity.kind:<5}  {entity.legal_name[:60]}")
     print("  Fundos.NET ids are resolved by the next run; `run --dry-run` does only that.")
+    return ExitCode.OK
+
+
+def _add_query(args: argparse.Namespace) -> tuple[bool, str]:
+    """What `add` was given, and whether to read it as a CNPJ rather than a name.
+
+    The bare query is a CNPJ when it is only digits and CNPJ punctuation; a flag
+    forces the reading.
+    """
+    given = [value for value in (args.query, args.cnpj, args.name) if value is not None]
+    if len(given) > 1:
+        raise _Refused("name the fund once: QUERY, --cnpj or --name")
+    if not given or not given[0].strip():
+        raise _Refused('name the fund: add 08.431.747/0001-06, or add "kinea renda"')
+    if args.query is None:
+        return args.cnpj is not None, given[0]
+    return typed_digits(args.query) is not None, args.query
+
+
+def _typed_cnpj(text: str) -> str:
+    try:
+        return parse_typed(text)
+    except ValueError as exc:
+        raise _Refused(f"{exc}. To search for it in names, use --name") from None
+
+
+def _update_registered(
+    config: Config,
+    funds_file: FundsFile,
+    scope: Scope,
+    ticker: str | None,
+    this_entity_only: bool,
+) -> int:
+    """Apply to a registered fund the options that were given, and only those.
+
+    An option left out says nothing: reading its absence as "clear this" is how
+    repeating `add` used to erase a ticker.
+    """
+    changes = []
+    if ticker is not None and ticker != scope.ticker:
+        changes.append(f"ticker {scope.ticker or '(none)'} -> {ticker}")
+        scope.ticker = ticker
+    if this_entity_only and scope.mode is not ScopeMode.THIS_ENTITY_ONLY:
+        changes.append(f"scope {scope.mode.value} -> {ScopeMode.THIS_ENTITY_ONLY.value}")
+        scope.mode = ScopeMode.THIS_ENTITY_ONLY
+    if not changes:
+        print(f"Already registered: {_describe_scope(scope)}")
+        return ExitCode.OK
+    funds_file.update_user_fields(scope)
+    funds_file.save(backup=config.paths.funds_backup)
+    print(f"Updated {_describe_scope(scope)}")
+    for change in changes:
+        print(f"  {change}")
     return ExitCode.OK
 
 
@@ -684,7 +699,13 @@ def _describe_from_registry(scope: Scope, snapshot: RegistrySnapshot) -> list[Re
     return entities
 
 
-def _choose_by_name(snapshot: RegistrySnapshot, term: str) -> str | None:
+# How many matches of a name are worth reading; past it the name is too vague.
+_MAX_CHOICES = 25
+
+_TICKER_SHAPE = re.compile(r"[A-Za-z]{4}\d{2}")
+
+
+def _choose_by_name(snapshot: RegistrySnapshot | None, term: str) -> str:
     """Interactive disambiguation, against the CVM registry rather than Fundos.NET.
 
     A scope is registered by CNPJ, and Fundos.NET never returns one -- so
@@ -693,23 +714,36 @@ def _choose_by_name(snapshot: RegistrySnapshot, term: str) -> str | None:
     is local: instant, instead of waiting on a source that stalls for a minute
     at a time.
     """
-    matches = snapshot.search_by_name(term)
+    if snapshot is None:
+        raise _Refused(
+            "the CVM registry is unavailable, so names cannot be searched; "
+            "use the CNPJ: add 08.431.747/0001-06"
+        )
+    matches = snapshot.search_by_name(term, limit=None)
     if not matches:
-        print(f"No FII fund or class matched {term!r} in the CVM registry.", file=sys.stderr)
-        return None
+        if _TICKER_SHAPE.fullmatch(term.strip()):
+            raise _Refused(
+                f"no fund is named {term!r}, and the CVM registry has no tickers; use the CNPJ "
+                f'or part of the name: add "part of the name" --ticker {term.strip().upper()}'
+            )
+        raise _Refused(f"no FII or FIAGRO matches {term!r} in the CVM registry")
 
+    shown = matches[:_MAX_CHOICES]
     lines = [
         f"{format_masked(entity.cnpj)}  {entity.kind:<5} {entity.legal_name[:66]}"
         + ("" if entity.active else f"  [{entity.situation}]")
-        for entity in matches
+        for entity in shown
     ]
-    index = _pick(f"{len(matches)} match(es) for {term!r}:", lines, "Number to register")
-    if index is None:
-        return None
-
-    chosen = matches[index]
-    print(f"\nSelected {chosen.legal_name}")
-    return chosen.cnpj
+    found = f"{term!r} matches {len(matches)} fund(s) or class(es)"
+    if len(matches) > len(shown):
+        found += f"; showing {len(shown)}, use more of the name to see the rest"
+    if not _has_a_human():
+        raise _Refused(
+            f"{found}. Without a terminal, use the CNPJ: add {format_masked(shown[0].cnpj)}", lines
+        )
+    if len(matches) == 1:
+        return matches[0].cnpj
+    return shown[_pick(f"{found}:", lines)].cnpj
 
 
 @dataclass(frozen=True)
@@ -875,7 +909,7 @@ def cmd_list(config: Config, args: argparse.Namespace) -> int:
         return ExitCode.OK
 
     query = getattr(args, "query", None) or ""
-    scopes = [s for s in all_scopes if s.matches(query)]
+    scopes, _ = _find(all_scopes, query)
     if query and not scopes:
         print(f"No registered fund matches {query!r}. {len(all_scopes)} registered in total.")
         return ExitCode.OK
@@ -900,22 +934,59 @@ def cmd_list(config: Config, args: argparse.Namespace) -> int:
     return ExitCode.OK
 
 
-def _select_scope(scopes: list[Scope], query: str) -> Scope | None:
-    """Narrow registered scopes to one, asking the user only when it is ambiguous."""
-    matches = [scope for scope in scopes if scope.matches(query)]
-    if not matches:
-        print(f"No registered fund matches {query!r}.", file=sys.stderr)
-        return None
-    if len(matches) == 1:
-        return matches[0]
+def _find(scopes: list[Scope], query: str) -> tuple[list[Scope], bool]:
+    """The registered funds a query names, and whether it names them exactly.
 
-    lines = [
-        f"{format_masked(scope.cnpj)}  {(scope.legal_name or '(unresolved)')[:58]}"
-        + (f"  ticker={scope.ticker}" if scope.ticker else "")
-        for scope in matches
-    ]
-    index = _pick(f"{len(matches)} registered funds match {query!r}:", lines, "Number")
-    return None if index is None else matches[index]
+    An exact ticker or CNPJ outranks everything else: part of a name is looked
+    for only when no fund is identified outright.
+    """
+    exact = [scope for scope in scopes if scope.identified_by(query)]
+    if exact:
+        return exact, True
+    return [scope for scope in scopes if scope.matches(query)], False
+
+
+def _describe_scope(scope: Scope) -> str:
+    parts = (scope.ticker, format_masked(scope.cnpj), scope.legal_name or "(name not known yet)")
+    return "  ".join(part for part in parts if part)
+
+
+def _select_scope(scopes: list[Scope], query: str, usage: str) -> tuple[Scope, bool]:
+    """The one fund a query names, and whether that is settled.
+
+    Settled means an exact identifier, or a person who chose from the list. A
+    single match by part of a name is not: the fund that was meant may be gone
+    from the list, leaving another one that happens to share the word. The
+    caller has to confirm it, and without a terminal it is refused here, with
+    `usage` -- the command, `{}` standing for the fund -- filled in.
+    """
+    if not query.strip():
+        raise _Refused(f"name the fund: {usage.format('TICKER')}")
+    matches, exact = _find(scopes, query)
+    if not matches:
+        raise _Refused(
+            f"no registered fund matches {query!r}; `fii-docs-watcher list` shows them all"
+        )
+    if len(matches) == 1 and (exact or _has_a_human()):
+        return matches[0], exact
+
+    lines = [_describe_scope(scope) for scope in matches]
+    if _has_a_human():
+        return matches[_pick(f"{query!r} matches {len(matches)} registered funds:", lines)], True
+    if len(matches) == 1:
+        raise _Refused(
+            f"{query!r} is not an exact ticker or CNPJ, so its match needs confirming on a "
+            f"terminal; without one, use: {usage.format(_identifier(matches[0], scopes))}",
+            lines,
+        )
+    raise _Refused(f"{query!r} matches {len(matches)} registered funds; use the CNPJ", lines)
+
+
+def _identifier(scope: Scope, scopes: list[Scope]) -> str:
+    """What to type to name this fund and no other: its ticker, or else its CNPJ."""
+    if scope.ticker and len(_find(scopes, scope.ticker)[0]) == 1:
+        return scope.ticker
+    return format_masked(scope.cnpj) or scope.cnpj
 
 
 def cmd_ticker(config: Config, args: argparse.Namespace) -> int:
@@ -924,43 +995,32 @@ def cmd_ticker(config: Config, args: argparse.Namespace) -> int:
     if not scopes:
         return ExitCode.OK
 
-    scope = _select_scope(scopes, args.query)
-    if scope is None:
-        return ExitCode.CONFIG
+    scope, settled = _select_scope(scopes, args.query, "ticker {}")
+    given = args.clear or args.set is not None
+    if not given and not _has_a_human():
+        raise _Refused("without a terminal, give --set TICKER or --clear")
 
-    if args.clear:
-        new_ticker = ""
-    elif args.set is not None:
-        new_ticker = args.set.strip()
-    elif sys.stdin.isatty():
-        current = f" [{scope.ticker}]" if scope.ticker else ""
-        try:
-            new_ticker = input(f"Ticker for {scope.label}{current} (blank clears): ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print("\nCancelled.", file=sys.stderr)
-            return ExitCode.OK
+    print(_describe_scope(scope))
+    if given:
+        if not settled:
+            _confirm("Change the ticker of this fund?")
+        new_ticker = "" if args.clear else args.set.strip()
     else:
-        print("error: give --set VALUE or --clear when there is no terminal", file=sys.stderr)
-        return ExitCode.CONFIG
+        new_ticker = _ask("New ticker (blank clears, Ctrl-D cancels): ")
 
     if (scope.ticker or "") == new_ticker:
-        print(f"{scope.label}: ticker unchanged.")
+        print("  ticker unchanged")
         return ExitCode.OK
 
     previous = scope.ticker
     scope.ticker = new_ticker or None
-    if not funds_file.update_user_fields(scope):
-        print(f"{scope.label}: nothing to change.")
-        return ExitCode.OK
+    funds_file.update_user_fields(scope)
     funds_file.save(backup=config.paths.funds_backup)
 
-    if scope.ticker:
-        print(f"{format_masked(scope.cnpj)}: ticker {previous or '(none)'} -> {scope.ticker}")
-    else:
-        print(f"{format_masked(scope.cnpj)}: ticker cleared (was {previous})")
+    print(f"  ticker {previous or '(none)'} -> {scope.ticker or '(none)'}")
     # Worth saying plainly: the prefix in a filename is a snapshot taken when the
     # document was downloaded, and old files are never renamed (spec 5.4).
-    print("Existing files keep their old names; only future downloads use the new prefix.")
+    print("  Existing files keep their names; only future downloads use the new prefix.")
     return ExitCode.OK
 
 
@@ -970,14 +1030,10 @@ def cmd_rm(config: Config, args: argparse.Namespace) -> int:
     if not scopes:
         return ExitCode.OK
 
-    scope = _select_scope(scopes, args.query)
-    if scope is None:
-        return ExitCode.CONFIG
+    scope, settled = _select_scope(scopes, args.query, "rm {} --yes")
 
     entity_ids = [entity.fundosnet_id for entity in scope.entities]
-    print(f"\n{scope.label}  {format_masked(scope.cnpj)}")
-    if scope.legal_name:
-        print(f"  {scope.legal_name}")
+    print(_describe_scope(scope))
     print(f"  {len(entity_ids)} monitored entity(ies)")
 
     # Say what will happen to the documents before asking, because "remove the
@@ -991,18 +1047,11 @@ def cmd_rm(config: Config, args: argparse.Namespace) -> int:
     else:
         print(f"  those files stay and age out normally within {config.retention.days} day(s)")
 
-    if not args.yes:
-        if not sys.stdin.isatty():
-            print("\nerror: refusing to remove without confirmation; pass --yes", file=sys.stderr)
-            return ExitCode.CONFIG
-        try:
-            answer = input("\nStop following this fund? [y/N] ").strip().lower()
-        except (EOFError, KeyboardInterrupt):
-            print("\nCancelled.", file=sys.stderr)
-            return ExitCode.OK
-        if answer not in {"y", "yes"}:
-            print("Cancelled.")
-            return ExitCode.OK
+    # `--yes` answers for an exact identifier, never for part of a name.
+    if not (args.yes and settled):
+        if not _has_a_human():
+            raise _Refused("without a terminal to confirm on, pass --yes")
+        _confirm("\nStop following this fund?")
 
     # Exclusive only from here: holding the lock through the question above
     # would make a scheduled run fail for as long as a person takes to answer.
@@ -1472,8 +1521,29 @@ def _print_summary(report: RunReport) -> None:
     _print_problems(report.warnings, report.errors)
 
 
+def _unexpected_arguments(args: argparse.Namespace, extra: Sequence[str]) -> str | None:
+    """What to do about leftover words, which are nearly always an unquoted name."""
+    typed = [getattr(args, "name", None), getattr(args, "query", None)]
+    words = [word for word in typed if word is not None]
+    # `add --name kinea renda` parses: the second word lands in QUERY.
+    if not extra and len(words) < 2:
+        return None
+    if not words or any(len(word) > 1 and word.startswith("-") for word in extra):
+        return f"unrecognized arguments: {' '.join(extra)}"
+    flag = "--name " if typed[0] is not None else ""
+    name = " ".join([*words, *extra])
+    return f'one fund at a time; quote a name with spaces: {args.command} {flag}"{name}"'
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args, extra = parser.parse_known_args(argv)
+    problem = _unexpected_arguments(args, extra)
+    if problem:
+        parser.error(problem)
+    if not hasattr(args, "handler"):
+        getattr(args, "help_parser", parser).print_help(sys.stderr)
+        return ExitCode.CONFIG
     try:
         config = _bootstrap(args)
     except ConfigError as exc:
@@ -1482,6 +1552,14 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         return args.handler(config, args)
+    except _Refused as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        for line in exc.lines:
+            print(f"  {line}", file=sys.stderr)
+        return ExitCode.CONFIG
+    except _Cancelled:
+        print("Cancelled; nothing was changed.")
+        return ExitCode.OK
     except LockHeldError as exc:
         log.error("another instance is already running", extra={"error": str(exc)})
         return ExitCode.LOCKED

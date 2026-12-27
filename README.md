@@ -1,93 +1,82 @@
 # fii-docs-watcher
 
-A robot that downloads Brazilian real-estate fund (FII) and FIAGRO documents from
-[Fundos.NET](https://fnet.bmfbovespa.com.br) every day and files them into per-day directories, so
-you can open today's folder and see what is new.
+A reading queue for the documents that Brazilian real-estate funds (FII) and FIAGRO publish on
+[Fundos.NET](https://fnet.bmfbovespa.com.br). It follows a list of funds, downloads what they
+deliver, files it by delivery date, and writes a daily index.
 
-It keeps a sliding window of `N` days and deletes anything older: this is a reading queue, not a
-long-term archive. You register the funds you care about by CNPJ; each run queries a window of
-recent days per fund, downloads what it has not seen, writes an index of what arrived today, and
-purges past the frontier.
+```
+documents_root/
+├── _inbox/2026-08-14.md       # what arrived that day
+├── _reports/                  # each fund's figures over time
+└── 2026-08-14/
+    └── HGBS11_Informes-Periodicos_1293424_V01.pdf
+```
 
-Documents are filed by **delivery date** (`dataEntrega`), not by download date, so a machine that
-was off for three days lands the backlog in the three past directories it belongs to.
-
-Parsing the documents is out of scope — that is a separate pipeline.
+- Funds are added by CNPJ or name, and their share classes are followed too.
+- Documents older than the retention window (7 days by default) are deleted.
+- When a fund re-files a document, only the new version is kept.
+- The structured filings (distributions and the monthly, quarterly and annual Informes) are kept
+  permanently, as readable cards, a per-fund evolution PDF and CSVs for a spreadsheet.
 
 ## Install
 
-Python 3.12 or newer. Three runtime dependencies (`httpx`, `ruamel.yaml`, `tzdata`); everything else is standard
-library.
+Python 3.12 or newer.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -e .          # or: pip install -e ".[dev]"  for pytest + ruff
-```
-
-Dependencies live in `pyproject.toml`; there is no `requirements.txt`.
-
-## Configure
-
-```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e .
 cp config.example.toml config.toml
 ```
 
-Then set `paths.data_root` (private state — must be on a local filesystem) and
-`paths.documents_root` (the shareable archive). The config file is discovered automatically, so
-`--config` is rarely needed.
+Set `paths.data_root`, on a local disk, and `paths.documents_root` in `config.toml`.
 
-## Run
+## Use
 
 ```bash
-fii-docs-watcher doctor                # check config, roots and both sources
-fii-docs-watcher add --cnpj 12.345.678/0001-90 --ticker ABCD11
-fii-docs-watcher run                   # the canonical one-shot mode
-fii-docs-watcher run --monitor         # the frequent profile: a narrower window, no audit
+fii-docs-watcher doctor                # check the configuration and both sources
+fii-docs-watcher add 08.431.747/0001-06 --ticker HGBS11
+fii-docs-watcher add "kinea renda"     # or search by name
+fii-docs-watcher run                   # one complete pass
+fii-docs-watcher status                # what the archive holds
 ```
 
-Then open `documents_root/_inbox/<today>.md`. Schedule the daily `run` and, if you want documents
-sooner than once a day, a frequent `run --monitor` beside it. Both take a profile and never a
-number, and exit `0` clean, `1` isolated failure, `2` bad configuration, `3` already running.
+`--ticker` is optional. Left out, `run` fills it in from the fund's own distribution notice, once it
+has one. A ticker you set is never replaced; if the notice disagrees, you get a warning.
 
-Runs taking minutes is normal — the source answers in either ~0.3s or ~60s, with nothing in between.
+Schedule `run` once a day and, for documents sooner, `run --monitor` every hour beside it.
 
 ## Docker
 
 ```bash
-cp config.example.toml config.toml     # the robot's settings, same file as above
-cp .env.example .env                   # where the archive lands, and when to run
+cp config.example.toml config.toml     # the settings
+cp .env.example .env                   # host paths, owner, schedules
 docker compose up -d
 ```
 
-`config.toml` configures the robot in either mode; `.env` only parameterizes the container — the
-image tag, the host directories it writes to, the uid that owns them, and the schedules.
-
-The container runs both profiles of the same one-shot `run` on schedules of their own
-(`SWEEP_SCHEDULE`, daily; `MONITOR_SCHEDULE`, hourly through the publishing day). Every other
-command is still one invocation:
+The container runs both profiles on its own. Any other command:
 
 ```bash
 docker compose run --rm watcher doctor
-docker compose run --rm watcher add --cnpj 12.345.678/0001-90 --ticker ABCD11
-docker compose logs -f
 ```
-
-Those go through the entrypoint, which drops to `PUID:PGID` on its own. A command run inside the
-container that is already up skips it and runs as root, and what root writes there blocks the
-scheduled run — [USAGE.md](USAGE.md) has the alias that avoids it.
 
 ## Documentation
 
-- **[USAGE.md](USAGE.md)** — the full command reference: every subcommand, every setting,
-  what lands on disk, and troubleshooting.
-- `arquitetura-fii-monitor-pipeline-a-rev4.md` — the architecture specification (in Portuguese),
-  which is the authority on behaviour.
+| File | Contents |
+|---|---|
+| [USAGE.md](USAGE.md) | every command and setting, the container, troubleshooting |
+| [CHANGELOG.md](CHANGELOG.md) | what changes in each release, and how to upgrade |
+| [CLAUDE.md](CLAUDE.md) | conventions, architecture and invariants |
+| [Architecture](arquitetura-fii-monitor-pipeline-a-rev4.md) | the specification (pt-BR) |
 
-## Tests
+## Development
 
 ```bash
-pytest                    # unit + contract + integration
-pytest -m live            # re-measure the real source (slow; needs network)
+pip install -e ".[dev]"
+pytest                    # unit, contract, integration
+pytest -m live            # re-measures the real source; slow, needs network
 ruff check src tests docker
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

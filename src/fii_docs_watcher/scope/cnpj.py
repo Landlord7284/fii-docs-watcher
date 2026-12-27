@@ -12,7 +12,12 @@ from __future__ import annotations
 import re
 
 _NON_DIGITS = re.compile(r"\D")
+_CNPJ_SPELLING = re.compile(r"[\d\s./-]*\d[\d\s./-]*")
 CNPJ_LENGTH = 14
+# The first digits identify the legal entity; the rest name an establishment of it.
+ROOT_LENGTH = 8
+# A spreadsheet that read the CNPJ as a number drops up to two leading zeros.
+_SHORTEST_TYPED = 12
 
 # Weights for the two check digits, applied right-to-left over the base digits.
 _FIRST_WEIGHTS = (5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
@@ -38,10 +43,36 @@ def normalize(value: str | int | None) -> str | None:
     return digits
 
 
+def typed_digits(text: str) -> str | None:
+    """The digits of something typed as a CNPJ, punctuated or bare; None if it is not one.
+
+    Letters rule it out, so a name that merely contains digits is never read as
+    a CNPJ. The result may be shorter than a CNPJ: `parse_typed` settles that.
+    """
+    stripped = text.strip()
+    return _NON_DIGITS.sub("", stripped) if _CNPJ_SPELLING.fullmatch(stripped) else None
+
+
+def parse_typed(text: str) -> str:
+    """The 14 digits of a CNPJ a person typed. ValueError says what is wrong with it.
+
+    Stricter than `normalize`, which has to accept whatever a file already holds.
+    """
+    digits = typed_digits(text)
+    if digits is None:
+        raise ValueError(f"{text!r} is not a CNPJ")
+    if not _SHORTEST_TYPED <= len(digits) <= CNPJ_LENGTH:
+        raise ValueError(f"{text!r} has {len(digits)} digit(s); a CNPJ has {CNPJ_LENGTH}")
+    padded = digits.zfill(CNPJ_LENGTH)
+    if not is_valid(padded):
+        raise ValueError(f"{text!r} is not a valid CNPJ: the check digits do not match")
+    return padded
+
+
 def is_valid(value: str | int | None) -> bool:
     """Check the two verification digits.
 
-    Used to catch typos at registration time. Discovery never rejects a document
+    Refuses a typo at registration time. Discovery never rejects a document
     over this: the CNPJ arrives from the source and is not ours to second-guess.
     """
     digits = normalize(value)

@@ -13,8 +13,8 @@ Arquitetura e condições de contorno para implementação. **Revisão 4.**
 ## 0. O que mudou na revisão 4
 
 A revisão 4 introduz **dois perfis de execução** sobre um mesmo acervo e formaliza a **única exceção**
-ao papel puramente detectivo da listagem global. A revisão 3 permanece íntegra como documento
-(`arquitetura-fii-monitor-pipeline-a-rev3.md`); esta revisão a substitui como fonte de verdade.
+ao papel puramente detectivo da listagem global. Esta revisão substitui a revisão 3 como fonte de verdade; a revisão 3 está no histórico do git
+(tag `v0.8.1`).
 
 | Área | Mudança | Motivo |
 |---|---|---|

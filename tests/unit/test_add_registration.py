@@ -26,8 +26,8 @@ from fii_docs_watcher.scope.models import ScopeMode
 from fii_docs_watcher.scope.yaml_store import FundsFile
 
 FUND_CNPJ = "08431747000106"
-CLASS_A_CNPJ = "08431747000287"
-CLASS_B_CNPJ = "08431747000368"
+CLASS_A_CNPJ = "08431747000297"
+CLASS_B_CNPJ = "08431747000378"
 
 
 def _snapshot() -> RegistrySnapshot:
@@ -83,7 +83,11 @@ def registered(config: Config, monkeypatch: pytest.MonkeyPatch):
 
     def add(cnpj: str, *, ticker: str | None = None, this_entity_only: bool = False) -> int:
         args = argparse.Namespace(
-            cnpj=cnpj, name=None, ticker=ticker, this_entity_only=this_entity_only
+            query=cnpj,
+            cnpj=None,
+            name=None,
+            ticker=ticker,
+            this_entity_only=this_entity_only,
         )
         return cli.cmd_add(config, args)
 
@@ -112,7 +116,7 @@ def test_the_classes_a_fund_cnpj_brings_with_it_are_reported(registered, capsys)
 
     printed = capsys.readouterr().out
     assert "3 entities to monitor:" in printed
-    assert "08.431.747/0002-87" in printed
+    assert "08.431.747/0002-97" in printed
 
 
 def test_this_entity_only_reports_the_one_entity_it_registered(registered, capsys) -> None:

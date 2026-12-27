@@ -256,7 +256,7 @@ class RegistrySnapshot:
 
         return None, []
 
-    def search_by_name(self, term: str, *, limit: int = 25) -> list[RegistryEntity]:
+    def search_by_name(self, term: str, *, limit: int | None = 25) -> list[RegistryEntity]:
         """Find monitorable funds and classes whose legal name contains `term`.
 
         This is what makes registering by name workable: Fundos.NET can search

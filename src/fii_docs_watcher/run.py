@@ -311,7 +311,7 @@ def execute(
 
                 if not scopes:
                     log.warning(
-                        "no usable scopes; add one with `fii-docs-watcher add --cnpj ...`",
+                        "no usable scopes; add one with `fii-docs-watcher add`",
                         extra={"funds_file": str(config.paths.funds_file)},
                     )
                     return report

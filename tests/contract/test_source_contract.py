@@ -313,8 +313,8 @@ class TestLiveSource:
         assert agro, "the agro catalogue no longer lists a known FIAGRO"
         assert not real_estate
 
-    # -- The monitor's newest-first read. Measured 2026-08-27; §7 of
-    # monitor-discovery-analysis.md lists the open questions these answer.
+    # -- The monitor's newest-first read. Measured 2026-08-27; the readings
+    # and what is still open are in CLAUDE.md, "Measurements of the source".
     # (Whether recordsFiltered decreases across a day is deliberately not
     # tested: it is unobservable in one run, and the read aborts safely on a
     # drift anyway.)

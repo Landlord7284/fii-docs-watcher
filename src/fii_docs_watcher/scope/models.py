@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from ..text import fold_name
-from .cnpj import format_masked, normalize
+from .cnpj import CNPJ_LENGTH, ROOT_LENGTH, format_masked, normalize, typed_digits
 
 
 class ScopeMode(StrEnum):
@@ -97,8 +97,27 @@ class Scope:
         """A short, stable name for logs and CLI output."""
         return self.ticker or self.legal_name or format_masked(self.cnpj) or str(self.cnpj)
 
+    def identified_by(self, query: str) -> bool:
+        """Is `query` this fund's own ticker or CNPJ (whole, or its 8-digit root)?
+
+        The CNPJ of one of its classes does not count: acting on the whole fund
+        because one class was named would be a surprise.
+        """
+        needle = query.strip()
+        if not needle:
+            return False
+        if self.ticker and self.ticker.strip().upper() == needle.upper():
+            return True
+        digits = typed_digits(needle)
+        own = self.normalized_cnpj
+        if digits is None or own is None:
+            return False
+        if len(digits) == ROOT_LENGTH:
+            return own.startswith(digits)
+        return len(digits) == CNPJ_LENGTH and own == digits
+
     def matches(self, query: str) -> bool:
-        """Does this scope answer to `query`?
+        """Does any part of this scope answer to `query`?
 
         Deliberately broad, because a person looking for a registered fund will
         reach for whichever handle they remember: the ticker they annotated, a
